@@ -1,21 +1,30 @@
-import { Calculator } from "lucide-react";
-import { Card, EmptyState, PageHeader } from "../components/ui";
-import styles from "./page.module.css";
+import { useLocation } from "react-router-dom";
+import { useCatalog } from "../features/catalog/useCatalog";
+import { SimulatorView } from "../features/simulator/SimulatorView";
+
+function readProductUuid(state: unknown): string | undefined {
+  if (
+    typeof state === "object" &&
+    state !== null &&
+    "productUuid" in state &&
+    typeof state.productUuid === "string"
+  ) {
+    return state.productUuid;
+  }
+
+  return undefined;
+}
 
 export function SimulatorPage() {
+  const catalog = useCatalog();
+  const location = useLocation();
+
   return (
-    <div className={styles.page}>
-      <PageHeader
-        title="Simulador"
-        description="Estimá el impacto de un aumento de costos sobre el precio y el margen."
-      />
-      <Card>
-        <EmptyState
-          icon={Calculator}
-          title="El simulador todavía no está disponible"
-          description="En el próximo paso se incorporará la simulación de aumentos por inflación."
-        />
-      </Card>
-    </div>
+    <SimulatorView
+      catalog={catalog}
+      initialProductUuid={readProductUuid(location.state)}
+      onRetry={catalog.retry}
+      onApply={catalog.updateProduct}
+    />
   );
 }

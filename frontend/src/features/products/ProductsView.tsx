@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Package, SearchX } from "lucide-react";
 import type { CreateProduct, ProductSortBy, UpdateProduct } from "@marginok/shared";
 import type { CatalogState } from "../catalog/useCatalog";
@@ -13,7 +14,6 @@ import {
 } from "../../components/ui";
 import { CatalogMemoryError } from "../catalog/catalog-memory";
 import { useToast } from "../notifications/toast-context";
-import { PendingActionModal } from "./PendingActionModal";
 import { ProductFormModal } from "./ProductFormModal";
 import { ProductTable, type ProductAction } from "./ProductTable";
 import { ProductToolbar } from "./ProductToolbar";
@@ -49,12 +49,11 @@ export function ProductsView({
   onDelete,
 }: ProductsViewProps) {
   const { notify } = useToast();
+  const navigate = useNavigate();
   const [query, setQuery] = useState<ProductQuery>(DEFAULT_PRODUCT_QUERY);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
-  const [simulateOpen, setSimulateOpen] = useState(false);
-  const [simulateProductName, setSimulateProductName] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -91,8 +90,7 @@ export function ProductsView({
       return;
     }
 
-    setSimulateProductName(product.name);
-    setSimulateOpen(true);
+    navigate("/simulator", { state: { productUuid: product.uuid } });
   };
 
   const handleCreate = async (input: CreateProduct) => {
@@ -282,14 +280,6 @@ export function ProductsView({
         }}
       />
 
-      <PendingActionModal
-        action={simulateOpen ? "simulate" : null}
-        productName={simulateProductName}
-        onClose={() => {
-          setSimulateOpen(false);
-          setSimulateProductName(undefined);
-        }}
-      />
     </div>
   );
 }
