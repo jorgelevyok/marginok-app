@@ -7,6 +7,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../app/App";
 import { CATEGORY_FIXTURES, PRODUCT_FIXTURES } from "../fixtures/catalog";
+import { installCreateFailure } from "../test/mock-api";
 import { renderWithRouter } from "../test/render";
 
 const ALMACEN = CATEGORY_FIXTURES[0];
@@ -39,8 +40,10 @@ function fieldErrorText(dialog: HTMLElement, label: string): string {
 async function openCreateForm() {
   const user = userEvent.setup();
   renderWithRouter(<AppRoutes />, "/products");
-  await user.click(screen.getByRole("button", { name: "Nuevo producto" }));
-  return { user, dialog: screen.getByRole("dialog", { name: "Nuevo producto" }) };
+  await user.click(await screen.findByRole("button", { name: "Nuevo producto" }));
+  const dialog = await screen.findByRole("dialog", { name: "Nuevo producto" });
+  await within(dialog).findByLabelText("Categoría");
+  return { user, dialog };
 }
 
 async function fillValidCreateForm(
@@ -73,10 +76,10 @@ describe("Product forms", () => {
   it("opens the edit form with the current product data", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), YERBA.name);
-    await user.click(screen.getByRole("button", { name: `Editar ${YERBA.name}` }));
+    await user.type(await screen.findByLabelText("Buscar"), YERBA.name);
+    await user.click(await screen.findByRole("button", { name: `Editar ${YERBA.name}` }));
 
-    const dialog = screen.getByRole("dialog", { name: "Editar producto" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar producto" });
     const form = within(dialog);
     expect(form.getByLabelText("Nombre del producto")).toHaveValue(YERBA.name);
     expect(form.getByLabelText("SKU")).toHaveValue(YERBA.sku);
@@ -93,7 +96,7 @@ describe("Product forms", () => {
 
     expect(await screen.findByText("Producto creado correctamente.")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Buscar"), "Galletitas de agua");
-    expect(screen.getByText("Galletitas de agua")).toBeInTheDocument();
+    expect(await screen.findByText("Galletitas de agua")).toBeInTheDocument();
     expect(screen.getByText("ALM-GAL-AGUA-TEST")).toBeInTheDocument();
   });
 
@@ -267,10 +270,10 @@ describe("Product forms", () => {
   it("edits a product", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), YERBA.name);
-    await user.click(screen.getByRole("button", { name: `Editar ${YERBA.name}` }));
+    await user.type(await screen.findByLabelText("Buscar"), YERBA.name);
+    await user.click(await screen.findByRole("button", { name: `Editar ${YERBA.name}` }));
 
-    const dialog = screen.getByRole("dialog", { name: "Editar producto" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar producto" });
     const nameField = within(dialog).getByLabelText("Nombre del producto");
     await user.clear(nameField);
     await user.type(nameField, "Yerba mate Playadito 1 kg especial");
@@ -281,7 +284,9 @@ describe("Product forms", () => {
     ).toBeInTheDocument();
     await user.clear(screen.getByLabelText("Buscar"));
     await user.type(screen.getByLabelText("Buscar"), "especial");
-    expect(screen.getByText("Yerba mate Playadito 1 kg especial")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Yerba mate Playadito 1 kg especial"),
+    ).toBeInTheDocument();
   });
 
   it("detects duplicated SKUs", async () => {
@@ -290,18 +295,22 @@ describe("Product forms", () => {
     await user.click(within(dialog).getByRole("button", { name: "Crear producto" }));
 
     expect(
-      await screen.findByText(/Ya existe un producto con ese SKU/),
-    ).toBeInTheDocument();
+      (await screen.findAllByText(/Ya existe un producto con ese SKU/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("dialog", { name: "Nuevo producto" })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Nombre del producto")).toHaveValue(
+      "Galletitas de agua",
+    );
     expect(screen.queryByText("Producto creado correctamente.")).not.toBeInTheDocument();
   });
 
   it("cancels changes without saving", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), YERBA.name);
-    await user.click(screen.getByRole("button", { name: `Editar ${YERBA.name}` }));
+    await user.type(await screen.findByLabelText("Buscar"), YERBA.name);
+    await user.click(await screen.findByRole("button", { name: `Editar ${YERBA.name}` }));
 
-    const dialog = screen.getByRole("dialog", { name: "Editar producto" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar producto" });
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
     expect(screen.queryByRole("dialog", { name: "Editar producto" })).not.toBeInTheDocument();
     expect(screen.getByText(YERBA.name)).toBeInTheDocument();
@@ -310,10 +319,10 @@ describe("Product forms", () => {
   it("asks for confirmation when closing with pending changes", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), YERBA.name);
-    await user.click(screen.getByRole("button", { name: `Editar ${YERBA.name}` }));
+    await user.type(await screen.findByLabelText("Buscar"), YERBA.name);
+    await user.click(await screen.findByRole("button", { name: `Editar ${YERBA.name}` }));
 
-    const dialog = screen.getByRole("dialog", { name: "Editar producto" });
+    const dialog = await screen.findByRole("dialog", { name: "Editar producto" });
     await user.type(within(dialog).getByLabelText("Nombre del producto"), " extra");
     await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
 
@@ -327,8 +336,8 @@ describe("Product forms", () => {
   it("confirms and cancels deletion", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), YERBA.name);
-    await user.click(screen.getByRole("button", { name: `Eliminar ${YERBA.name}` }));
+    await user.type(await screen.findByLabelText("Buscar"), YERBA.name);
+    await user.click(await screen.findByRole("button", { name: `Eliminar ${YERBA.name}` }));
 
     const dialog = screen.getByRole("dialog", { name: "Eliminar producto" });
     expect(dialog).toHaveTextContent(YERBA.name);
@@ -348,6 +357,22 @@ describe("Product forms", () => {
     expect(screen.queryByText(YERBA.name)).not.toBeInTheDocument();
   });
 
+  it("keeps the form open and preserves values when the category does not exist", async () => {
+    const { user, dialog } = await openCreateForm();
+    await fillValidCreateForm(user, dialog);
+    installCreateFailure(404, "La categoría no existe");
+    await user.click(within(dialog).getByRole("button", { name: "Crear producto" }));
+
+    expect(
+      (await screen.findAllByText(/La categoría no existe/)).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("dialog", { name: "Nuevo producto" })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Nombre del producto")).toHaveValue(
+      "Galletitas de agua",
+    );
+    expect(screen.queryByText("Producto creado correctamente.")).not.toBeInTheDocument();
+  });
+
   it("updates the dashboard after creating a product", async () => {
     const { user, dialog } = await openCreateForm();
     await fillValidCreateForm(user, dialog);
@@ -355,7 +380,9 @@ describe("Product forms", () => {
     expect(await screen.findByText("Producto creado correctamente.")).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Resumen" }));
-    const indicators = screen.getByRole("region", { name: "Indicadores principales" });
+    const indicators = await screen.findByRole("region", {
+      name: "Indicadores principales",
+    });
     expect(indicators).toHaveTextContent(String(PRODUCT_FIXTURES.length + 1));
   });
 

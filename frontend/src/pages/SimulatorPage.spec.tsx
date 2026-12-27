@@ -8,10 +8,11 @@ import {
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../app/App";
 import { buildDashboardMetrics } from "../features/dashboard/dashboard-metrics";
-import { SimulatorView } from "../features/simulator/SimulatorView";
 import { CATEGORY_FIXTURES, PRODUCT_FIXTURES } from "../fixtures/catalog";
 import { formatMoney, formatPercent } from "../lib/format";
+import { installMockApi, installNetworkFailure } from "../test/mock-api";
 import { renderWithRouter } from "../test/render";
+import { SimulatorPage } from "./SimulatorPage";
 
 const PLAYADITO = PRODUCT_FIXTURES[0];
 
@@ -46,10 +47,15 @@ async function openSimulator(productName = PLAYADITO.name) {
   const user = userEvent.setup();
   renderWithRouter(<AppRoutes />, "/simulator");
   await user.selectOptions(
-    screen.getByLabelText("Producto"),
-    screen.getByRole("option", { name: new RegExp(productName) }),
+    await screen.findByLabelText("Producto"),
+    await screen.findByRole("option", { name: new RegExp(productName) }),
   );
   return user;
+}
+
+async function confirmSimulation(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Confirmar simulación" }));
+  await screen.findByRole("button", { name: "Aplicar nuevos valores" });
 }
 
 describe("Simulator", () => {
@@ -67,7 +73,7 @@ describe("Simulator", () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/simulator");
 
-    await user.type(screen.getByLabelText("Buscar producto"), "Playadito");
+    await user.type(await screen.findByLabelText("Buscar producto"), "Playadito");
     expect(
       screen.getByRole("option", { name: /Yerba mate Playadito 1 kg/ }),
     ).toBeInTheDocument();
@@ -85,15 +91,15 @@ describe("Simulator", () => {
   it("selects the product from the products table", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/products");
-    await user.type(screen.getByLabelText("Buscar"), PLAYADITO.name);
+    await user.type(await screen.findByLabelText("Buscar"), PLAYADITO.name);
     await user.click(
-      screen.getByRole("button", { name: `Simular aumento de ${PLAYADITO.name}` }),
+      await screen.findByRole("button", { name: `Simular aumento de ${PLAYADITO.name}` }),
     );
 
     expect(
       await screen.findByRole("heading", { name: "Simulador de inflación" }),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Producto")).toHaveValue(PLAYADITO.uuid);
+    expect(await screen.findByLabelText("Producto")).toHaveValue(PLAYADITO.uuid);
     expect(screen.getByText(PLAYADITO.sku)).toBeInTheDocument();
   });
 
@@ -226,16 +232,15 @@ describe("Simulator", () => {
     const user = await openSimulator();
     await user.click(screen.getByRole("button", { name: "10%" }));
     expectMoney(screen.getByText("Costo unitario").parentElement, PLAYADITO.cost);
-
-    await user.click(screen.getByRole("button", { name: "Aplicar nuevos valores" }));
-    const dialog = screen.getByRole("dialog", { name: "Aplicar nuevos valores" });
-    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
-    expectMoney(screen.getByText("Costo unitario").parentElement, PLAYADITO.cost);
+    expect(
+      screen.getByRole("button", { name: "Aplicar nuevos valores" }),
+    ).toBeDisabled();
   });
 
   it("updates only the cost after confirmation", async () => {
     const user = await openSimulator();
     await user.click(screen.getByRole("button", { name: "10%" }));
+    await confirmSimulation(user);
     await user.click(screen.getByRole("button", { name: "Aplicar nuevos valores" }));
     await user.click(
       within(screen.getByRole("dialog", { name: "Aplicar nuevos valores" })).getByRole(
@@ -245,7 +250,7 @@ describe("Simulator", () => {
     );
 
     expect(
-      await screen.findByText("Valores simulados aplicados en esta sesión."),
+      await screen.findByText("Valores simulados aplicados correctamente."),
     ).toBeInTheDocument();
 
     const expected = calculateCostSimulation({
@@ -270,6 +275,7 @@ describe("Simulator", () => {
     const margin = screen.getByLabelText("Margen de ganancia deseado");
     await user.clear(margin);
     await user.type(margin, "30");
+    await confirmSimulation(user);
     await user.click(screen.getByRole("button", { name: "Aplicar nuevos valores" }));
 
     const dialog = screen.getByRole("dialog", { name: "Aplicar nuevos valores" });
@@ -289,7 +295,7 @@ describe("Simulator", () => {
     });
 
     expect(
-      await screen.findByText("Valores simulados aplicados en esta sesión."),
+      await screen.findByText("Valores simulados aplicados correctamente."),
     ).toBeInTheDocument();
     expectMoney(
       screen.getByText("Costo unitario").parentElement,
@@ -308,6 +314,7 @@ describe("Simulator", () => {
   it("updates the products table and dashboard after applying changes", async () => {
     const user = await openSimulator();
     await user.click(screen.getByRole("button", { name: "10%" }));
+    await confirmSimulation(user);
     await user.click(screen.getByRole("button", { name: "Aplicar nuevos valores" }));
     await user.click(
       within(screen.getByRole("dialog", { name: "Aplicar nuevos valores" })).getByRole(
@@ -316,7 +323,7 @@ describe("Simulator", () => {
       ),
     );
     expect(
-      await screen.findByText("Valores simulados aplicados en esta sesión."),
+      await screen.findByText("Valores simulados aplicados correctamente."),
     ).toBeInTheDocument();
 
     const expected = calculateCostSimulation({
@@ -327,8 +334,8 @@ describe("Simulator", () => {
     });
 
     await user.click(screen.getByRole("link", { name: "Productos" }));
-    await user.type(screen.getByLabelText("Buscar"), PLAYADITO.name);
-    expectMoney(screen.getByRole("table"), expected.adjusted_cost);
+    await user.type(await screen.findByLabelText("Buscar"), PLAYADITO.name);
+    expectMoney(await screen.findByRole("table"), expected.adjusted_cost);
 
     await user.click(screen.getByRole("link", { name: "Resumen" }));
     const updatedMetrics = calculateProductMetrics({
@@ -347,7 +354,7 @@ describe("Simulator", () => {
           : product,
       ),
     );
-    const indicators = screen.getByRole("region", {
+    const indicators = await screen.findByRole("region", {
       name: "Indicadores principales",
     });
     expect(indicators).toHaveTextContent(formatPercent(dashboard.averageMargin));
@@ -357,7 +364,7 @@ describe("Simulator", () => {
   it("supports keyboard navigation", async () => {
     const user = userEvent.setup();
     renderWithRouter(<AppRoutes />, "/simulator");
-    const search = screen.getByLabelText("Buscar producto");
+    const search = await screen.findByLabelText("Buscar producto");
     search.focus();
     expect(search).toHaveFocus();
     await user.tab();
@@ -365,39 +372,19 @@ describe("Simulator", () => {
   });
 
   it("shows the loading state", () => {
-    renderWithRouter(
-      <SimulatorView
-        catalog={{ status: "loading" }}
-        onRetry={() => undefined}
-        onApply={async () => PLAYADITO}
-      />,
-    );
+    renderWithRouter(<SimulatorPage />, "/simulator");
     expect(screen.getByLabelText("Cargando simulador")).toBeInTheDocument();
   });
 
-  it("shows the error state", () => {
-    renderWithRouter(
-      <SimulatorView
-        catalog={{ status: "error", message: "No se pudo leer el catálogo" }}
-        onRetry={() => undefined}
-        onApply={async () => PLAYADITO}
-      />,
-    );
-    expect(screen.getByText("No se pudo cargar el simulador")).toBeInTheDocument();
+  it("shows the error state", async () => {
+    installNetworkFailure();
+    renderWithRouter(<SimulatorPage />, "/simulator");
+    expect(await screen.findByText("No se pudo cargar el simulador")).toBeInTheDocument();
   });
 
-  it("shows the empty catalog state", () => {
-    renderWithRouter(
-      <SimulatorView
-        catalog={{
-          status: "success",
-          products: [],
-          categories: CATEGORY_FIXTURES,
-        }}
-        onRetry={() => undefined}
-        onApply={async () => PLAYADITO}
-      />,
-    );
-    expect(screen.getByText("No hay productos para simular")).toBeInTheDocument();
+  it("shows the empty catalog state", async () => {
+    installMockApi({ products: [], categories: CATEGORY_FIXTURES });
+    renderWithRouter(<SimulatorPage />, "/simulator");
+    expect(await screen.findByText("No hay productos para simular")).toBeInTheDocument();
   });
 });

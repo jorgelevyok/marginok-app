@@ -25,6 +25,7 @@ interface ProductFormProps {
   categories: readonly Category[];
   product?: Product;
   submitting?: boolean;
+  serverError?: string | null;
   onCreate?: (input: CreateProduct) => Promise<void>;
   onUpdate?: (input: UpdateProduct) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
@@ -44,6 +45,7 @@ export function ProductForm({
   categories,
   product,
   submitting = false,
+  serverError = null,
   onCreate,
   onUpdate,
   onDirtyChange,
@@ -82,6 +84,27 @@ export function ProductForm({
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  useEffect(() => {
+    if (!serverError) {
+      return;
+    }
+
+    const normalized = serverError.toLocaleLowerCase("es-AR");
+    if (normalized.includes("sku")) {
+      setError("sku", { type: "server", message: serverError });
+      setFocus("sku");
+      return;
+    }
+
+    if (normalized.includes("categoría") || normalized.includes("categoria")) {
+      setError("category_uuid", { type: "server", message: serverError });
+      setFocus("category_uuid");
+      return;
+    }
+
+    setError("root", { type: "server", message: serverError });
+  }, [serverError, setError, setFocus]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {

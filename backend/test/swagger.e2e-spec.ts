@@ -34,6 +34,7 @@ describe('Swagger (integration)', () => {
     expect(response.body.paths['/products/{uuid}']).toBeDefined();
     expect(response.body.paths['/products/{uuid}/simulate']).toBeDefined();
     expect(response.body.paths['/categories']).toBeDefined();
+    expect(response.body.paths['/dashboard/summary']).toBeDefined();
     expect(response.body.paths['/health']).toBeDefined();
     expect(response.body.paths['/products'].get.parameters).toEqual(
       expect.arrayContaining([

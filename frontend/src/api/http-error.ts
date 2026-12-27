@@ -1,0 +1,38 @@
+export type HttpErrorKind = "http" | "network" | "invalid-response";
+
+export class HttpError extends Error {
+  readonly status: number | null;
+  readonly messages: readonly string[];
+  readonly kind: HttpErrorKind;
+
+  constructor(
+    message: string,
+    options: {
+      status: number | null;
+      messages: readonly string[];
+      kind: HttpErrorKind;
+    },
+  ) {
+    super(message);
+    this.name = "HttpError";
+    this.status = options.status;
+    this.messages = options.messages;
+    this.kind = options.kind;
+  }
+}
+
+export function isHttpError(error: unknown): error is HttpError {
+  return error instanceof HttpError;
+}
+
+export function getErrorMessage(error: unknown, fallback: string): string {
+  if (isHttpError(error)) {
+    return error.messages[0] ?? error.message;
+  }
+
+  if (error instanceof Error && error.message.length > 0) {
+    return error.message;
+  }
+
+  return fallback;
+}

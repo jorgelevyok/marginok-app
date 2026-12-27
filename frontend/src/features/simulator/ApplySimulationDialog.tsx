@@ -51,8 +51,7 @@ export function ApplySimulationDialog({
     >
       <div className={styles.applyBody}>
         <p>
-          Vas a actualizar {product.name} en esta sesión. Estos cambios todavía
-          no se envían al servidor.
+          Vas a guardar los valores confirmados de {product.name} en el servidor.
         </p>
         <dl className={styles.applyGrid}>
           <div>

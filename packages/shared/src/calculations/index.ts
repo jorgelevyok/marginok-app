@@ -13,3 +13,5 @@ export {
   type ProductMetrics,
   type ProductMetricsInput,
 } from './product-metrics.js';
+export { buildDashboardSummary } from './dashboard-summary.js';
+export { getMarginStatus } from './margin-status.js';

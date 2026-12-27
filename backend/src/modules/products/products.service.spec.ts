@@ -52,6 +52,7 @@ describe('ProductsService', () => {
     skip: vi.fn().mockReturnThis(),
     take: vi.fn().mockReturnThis(),
     getManyAndCount: vi.fn(),
+    getMany: vi.fn(),
   };
 
   beforeEach(async () => {
@@ -227,6 +228,39 @@ describe('ProductsService', () => {
 
     expect(products.update).not.toHaveBeenCalled();
     expect(products.save).not.toHaveBeenCalled();
+  });
+
+  it('filters products by calculated margin status before paginating', async () => {
+    queryBuilder.getMany.mockResolvedValue([
+      product,
+      {
+        id: 11,
+        uuid: '22222222-2222-4222-8222-222222222221',
+        categoryId: 1,
+        category,
+        name: 'Carne picada común por kg',
+        sku: 'FIA-CAR-PIC-KG',
+        cost: '6200.00',
+        salePrice: '5490.00',
+        targetMargin: '25.00',
+        createdAt: product.createdAt,
+        updatedAt: product.updatedAt,
+      },
+    ]);
+
+    await expect(
+      service.findAll({
+        margin_status: 'negative',
+        sort_by: 'name',
+        sort_order: 'asc',
+        page: 1,
+        limit: 10,
+      }),
+    ).resolves.toMatchObject({
+      data: [{ sku: 'FIA-CAR-PIC-KG' }],
+      meta: { page: 1, limit: 10, total: 1, totalPages: 1 },
+    });
+    expect(queryBuilder.getManyAndCount).not.toHaveBeenCalled();
   });
 
   it('deletes a product by UUID', async () => {

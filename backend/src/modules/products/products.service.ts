@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   calculateCostSimulation,
+  getMarginStatus,
   type CreateProduct,
   type ProductListQuery,
   type ProductSortBy,
@@ -60,10 +61,34 @@ export class ProductsService {
     }
 
     const sortOrder = query.sort_order === 'desc' ? 'DESC' : 'ASC';
+    qb.orderBy(SORT_COLUMNS[query.sort_by], sortOrder).addOrderBy(
+      'product.uuid',
+      'ASC',
+    );
+
+    if (query.margin_status) {
+      const products = (await qb.getMany())
+        .map(toProductResponse)
+        .filter(
+          (product) =>
+            getMarginStatus(product.current_margin, product.target_margin) ===
+            query.margin_status,
+        );
+      const total = products.length;
+      const start = (query.page - 1) * query.limit;
+
+      return {
+        data: products.slice(start, start + query.limit),
+        meta: {
+          page: query.page,
+          limit: query.limit,
+          total,
+          totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
+        },
+      };
+    }
 
     const [products, total] = await qb
-      .orderBy(SORT_COLUMNS[query.sort_by], sortOrder)
-      .addOrderBy('product.uuid', 'ASC')
       .skip((query.page - 1) * query.limit)
       .take(query.limit)
       .getManyAndCount();
@@ -77,6 +102,15 @@ export class ProductsService {
         totalPages: total === 0 ? 0 : Math.ceil(total / query.limit),
       },
     };
+  }
+
+  async findAllResponses(): Promise<ReturnType<typeof toProductResponse>[]> {
+    const products = await this.products.find({
+      relations: { category: true },
+      order: { name: 'ASC', uuid: 'ASC' },
+    });
+
+    return products.map(toProductResponse);
   }
 
   async findOne(uuid: string): Promise<ProductItemResponse> {

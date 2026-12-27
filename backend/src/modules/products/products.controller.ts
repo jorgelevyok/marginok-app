@@ -75,7 +75,7 @@ export class ProductsController {
   @ApiOperation({
     summary: 'Listar productos',
     description:
-      'Devuelve productos paginados con indicadores financieros calculados. Permite buscar por nombre o SKU, filtrar por categoría y ordenar de forma ascendente o descendente.',
+      'Devuelve productos paginados con indicadores financieros calculados. Permite buscar por nombre o SKU, filtrar por categoría y estado del margen, y ordenar de forma ascendente o descendente.',
   })
   @ApiOkResponse({
     description: 'Listado paginado de productos.',

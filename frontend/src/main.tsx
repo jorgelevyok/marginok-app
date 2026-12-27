@@ -1,7 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { env } from './config/env'
 import App from './app/App.tsx'
 import './styles/index.css'
+
+void env.apiUrl
 
 const rootElement = document.getElementById('root')
 

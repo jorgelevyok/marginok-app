@@ -1,4 +1,8 @@
-import type { ProductSortBy, ProductSortOrder } from "@marginok/shared";
+import type {
+  ProductListQuery,
+  ProductSortBy,
+  ProductSortOrder,
+} from "@marginok/shared";
 import type {
   PaginationMeta,
   Product,
@@ -28,6 +32,20 @@ export const DEFAULT_PRODUCT_QUERY: ProductQuery = {
   page: 1,
   limit: 10,
 };
+
+export function toProductListQuery(query: ProductQuery): ProductListQuery {
+  const search = query.search.trim();
+
+  return {
+    search: search.length > 0 ? search : undefined,
+    category_uuid: query.categoryUuid.length > 0 ? query.categoryUuid : undefined,
+    margin_status: query.marginStatus === "all" ? undefined : query.marginStatus,
+    sort_by: query.sortBy,
+    sort_order: query.sortOrder,
+    page: query.page,
+    limit: query.limit,
+  };
+}
 
 function compareText(left: string, right: string): number {
   return left.localeCompare(right, "es-AR", { sensitivity: "base" });

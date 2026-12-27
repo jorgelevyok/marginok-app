@@ -17,6 +17,7 @@ export function setupSwagger(app: INestApplication): void {
       'Products',
       'CRUD de productos, indicadores financieros y simulación de aumentos de costos',
     )
+    .addTag('Dashboard', 'Resumen financiero del conjunto completo de productos')
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);

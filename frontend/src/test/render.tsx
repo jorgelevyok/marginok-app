@@ -1,20 +1,34 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { CatalogProvider } from "../features/catalog/CatalogProvider";
-import type { MemoryCatalog } from "../features/catalog/catalog-memory";
 import { ToastProvider } from "../features/notifications/ToastProvider";
 
-export function renderWithRouter(
-  ui: ReactElement,
-  route = "/",
-  initialCatalog?: MemoryCatalog,
-) {
-  return render(
-    <CatalogProvider initialCatalog={initialCatalog}>
-      <ToastProvider>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
-      </ToastProvider>
-    </CatalogProvider>,
-  );
+export function createTestQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        gcTime: 0,
+      },
+      mutations: {
+        retry: false,
+      },
+    },
+  });
+}
+
+export function renderWithRouter(ui: ReactElement, route = "/") {
+  const queryClient = createTestQueryClient();
+
+  return {
+    queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        </ToastProvider>
+      </QueryClientProvider>,
+    ),
+  };
 }

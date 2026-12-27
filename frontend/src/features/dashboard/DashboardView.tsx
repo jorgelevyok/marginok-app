@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { LayoutDashboard } from "lucide-react";
-import type { CatalogState } from "../catalog/useCatalog";
 import {
   Button,
   Card,
@@ -9,25 +8,18 @@ import {
   PageHeader,
   Skeleton,
 } from "../../components/ui";
+import { getErrorMessage } from "../../api/http-error";
 import { formatMoney, formatPercent } from "../../lib/format";
 import { MARGIN_STATUS_LABELS } from "../../lib/margin-status";
 import { MarginBadge } from "../products/MarginBadge";
 import { getProductMarginStatus } from "../../lib/margin-status";
-import {
-  buildCategoryMargins,
-  buildDashboardMetrics,
-  buildMarginDistribution,
-  getReviewProducts,
-} from "./dashboard-metrics";
+import { useDashboardQuery } from "./use-dashboard";
 import styles from "./DashboardView.module.css";
 
-interface DashboardViewProps {
-  catalog: CatalogState;
-  onRetry: () => void;
-}
+export function DashboardView() {
+  const dashboardQuery = useDashboardQuery();
 
-export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
-  if (catalog.status === "loading") {
+  if (dashboardQuery.isPending) {
     return (
       <div className={styles.page}>
         <PageHeader
@@ -44,7 +36,7 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
     );
   }
 
-  if (catalog.status === "error") {
+  if (dashboardQuery.isError || !dashboardQuery.data) {
     return (
       <div className={styles.page}>
         <PageHeader
@@ -53,19 +45,27 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
         />
         <ErrorState
           title="No se pudo cargar el resumen"
-          description={catalog.message}
-          action={<Button onClick={onRetry}>Reintentar</Button>}
+          description={getErrorMessage(
+            dashboardQuery.error,
+            "No se pudo cargar el resumen.",
+          )}
+          action={
+            <Button
+              onClick={() => {
+                void dashboardQuery.refetch();
+              }}
+            >
+              Reintentar
+            </Button>
+          }
         />
       </div>
     );
   }
 
-  const metrics = buildDashboardMetrics(catalog.products);
-  const distribution = buildMarginDistribution(catalog.products);
-  const categoryMargins = buildCategoryMargins(catalog.products);
-  const reviewProducts = getReviewProducts(catalog.products);
+  const summary = dashboardQuery.data;
   const maxCategoryMargin = Math.max(
-    ...categoryMargins.map((item) => Number(item.averageMargin ?? 0)),
+    ...summary.categories.map((item) => Number(item.average_margin ?? 0)),
     1,
   );
 
@@ -86,7 +86,13 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
         representan ventas ni la ganancia real del comercio.
       </p>
 
-      {catalog.products.length === 0 ? (
+      {dashboardQuery.isFetching ? (
+        <p className={styles.note} aria-live="polite">
+          Actualizando indicadores...
+        </p>
+      ) : null}
+
+      {summary.total_products === 0 ? (
         <EmptyState
           icon={LayoutDashboard}
           title="Todavía no hay productos para resumir"
@@ -97,26 +103,26 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
           <section className={styles.metrics} aria-label="Indicadores principales">
             <article className={styles.metric}>
               <h2>Total de productos</h2>
-              <p>{metrics.totalProducts}</p>
+              <p>{summary.total_products}</p>
             </article>
             <article className={styles.metric}>
               <h2>Margen promedio</h2>
-              <p>{formatPercent(metrics.averageMargin)}</p>
+              <p>{formatPercent(summary.average_margin)}</p>
             </article>
             <article className={styles.metric}>
               <h2>Por debajo del margen deseado</h2>
-              <p>{metrics.belowTargetCount}</p>
+              <p>{summary.below_target_count}</p>
             </article>
             <article className={styles.metric}>
               <h2>Ganancia bruta promedio por producto</h2>
-              <p>{formatMoney(metrics.averageProfit)}</p>
+              <p>{formatMoney(summary.average_profit)}</p>
             </article>
           </section>
 
           <div className={styles.grid}>
             <Card title="Cumplimiento del margen deseado">
               <ul className={styles.bars}>
-                {distribution.map((item) => (
+                {summary.distribution.map((item) => (
                   <li key={item.status}>
                     <div className={styles.barLabel}>
                       <MarginBadge status={item.status} />
@@ -127,9 +133,9 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
                         className={styles.fill}
                         style={{
                           width: `${
-                            metrics.totalProducts === 0
+                            summary.total_products === 0
                               ? 0
-                              : (item.count / metrics.totalProducts) * 100
+                              : (item.count / summary.total_products) * 100
                           }%`,
                         }}
                       />
@@ -144,20 +150,20 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
 
             <Card title="Margen promedio por categoría">
               <ul className={styles.bars}>
-                {categoryMargins.map((item) => (
+                {summary.categories.map((item) => (
                   <li key={item.uuid}>
                     <div className={styles.barLabel}>
                       <span>{item.name}</span>
-                      <span>{formatPercent(item.averageMargin)}</span>
+                      <span>{formatPercent(item.average_margin)}</span>
                     </div>
                     <div className={styles.track} aria-hidden="true">
                       <span
                         className={styles.fill}
                         style={{
                           width: `${
-                            item.averageMargin === null
+                            item.average_margin === null
                               ? 0
-                              : (Number(item.averageMargin) / maxCategoryMargin) *
+                              : (Number(item.average_margin) / maxCategoryMargin) *
                                 100
                           }%`,
                         }}
@@ -170,13 +176,13 @@ export function DashboardView({ catalog, onRetry }: DashboardViewProps) {
           </div>
 
           <Card title="Productos que requieren revisión">
-            {reviewProducts.length === 0 ? (
+            {summary.review_products.length === 0 ? (
               <p className={styles.note}>
                 Todos los productos con margen definido cumplen el objetivo.
               </p>
             ) : (
               <ul className={styles.reviewList}>
-                {reviewProducts.map((product) => (
+                {summary.review_products.map((product) => (
                   <li key={product.uuid}>
                     <div>
                       <strong>{product.name}</strong>

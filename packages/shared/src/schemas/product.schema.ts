@@ -44,6 +44,11 @@ export const productSortOrderSchema = z.enum(['asc', 'desc'], {
   error: 'El orden debe ser asc o desc',
 });
 
+export const marginStatusSchema = z.enum(
+  ['meets', 'below', 'negative', 'undefined'],
+  { error: 'El estado del margen no es válido' },
+);
+
 export const productListQuerySchema = z.object({
   search: z
     .string({ error: 'La búsqueda debe ser un texto' })
@@ -51,6 +56,7 @@ export const productListQuerySchema = z.object({
     .max(160, 'La búsqueda no puede superar los 160 caracteres')
     .optional(),
   category_uuid: uuidSchema.optional(),
+  margin_status: marginStatusSchema.optional(),
   sort_by: productSortBySchema.default('name'),
   sort_order: productSortOrderSchema.default('asc'),
   page: z.coerce
@@ -71,3 +77,4 @@ export type UpdateProduct = z.infer<typeof updateProductSchema>;
 export type ProductListQuery = z.infer<typeof productListQuerySchema>;
 export type ProductSortBy = z.infer<typeof productSortBySchema>;
 export type ProductSortOrder = z.infer<typeof productSortOrderSchema>;
+export type MarginStatus = z.infer<typeof marginStatusSchema>;

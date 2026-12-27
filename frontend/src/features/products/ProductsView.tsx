@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Package, SearchX } from "lucide-react";
 import type { CreateProduct, ProductSortBy, UpdateProduct } from "@marginok/shared";
-import type { CatalogState } from "../catalog/useCatalog";
 import {
   Button,
   ConfirmDialog,
@@ -12,58 +11,52 @@ import {
   Pagination,
   Skeleton,
 } from "../../components/ui";
-import { CatalogMemoryError } from "../catalog/catalog-memory";
+import { getErrorMessage } from "../../api/http-error";
+import { useCategoriesQuery } from "../categories/use-categories";
 import { useToast } from "../notifications/toast-context";
 import { ProductFormModal } from "./ProductFormModal";
 import { ProductTable, type ProductAction } from "./ProductTable";
 import { ProductToolbar } from "./ProductToolbar";
 import {
   DEFAULT_PRODUCT_QUERY,
-  queryProducts,
+  toProductListQuery,
   type ProductQuery,
 } from "./query-products";
+import {
+  useCreateProduct,
+  useDeleteProduct,
+  useProductQuery,
+  useProductsQuery,
+  useUpdateProduct,
+} from "./use-products";
 import styles from "./ProductsView.module.css";
 import type { Product } from "../../api/contracts";
 
-interface ProductsViewProps {
-  catalog: CatalogState;
-  onRetry: () => void;
-  onCreate: (input: CreateProduct) => Promise<Product>;
-  onUpdate: (uuid: string, input: UpdateProduct) => Promise<Product>;
-  onDelete: (uuid: string) => Promise<void>;
+function hasActiveFilters(query: ProductQuery): boolean {
+  return (
+    query.search.trim().length > 0 ||
+    query.categoryUuid.length > 0 ||
+    query.marginStatus !== "all"
+  );
 }
 
-function mutationErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof CatalogMemoryError || error instanceof Error) {
-    return error.message;
-  }
-
-  return fallback;
-}
-
-export function ProductsView({
-  catalog,
-  onRetry,
-  onCreate,
-  onUpdate,
-  onDelete,
-}: ProductsViewProps) {
+export function ProductsView() {
   const { notify } = useToast();
   const navigate = useNavigate();
   const [query, setQuery] = useState<ProductQuery>(DEFAULT_PRODUCT_QUERY);
   const [createOpen, setCreateOpen] = useState(false);
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
 
-  const result = useMemo(() => {
-    if (catalog.status !== "success") {
-      return null;
-    }
-
-    return queryProducts(catalog.products, query);
-  }, [catalog, query]);
+  const listQuery = useMemo(() => toProductListQuery(query), [query]);
+  const productsQuery = useProductsQuery(listQuery);
+  const categoriesQuery = useCategoriesQuery();
+  const editingQuery = useProductQuery(editingUuid ?? undefined);
+  const createMutation = useCreateProduct();
+  const updateMutation = useUpdateProduct();
+  const deleteMutation = useDeleteProduct();
 
   const updateQuery = (patch: Partial<ProductQuery>) => {
     setQuery((current) => ({ ...current, ...patch }));
@@ -81,7 +74,8 @@ export function ProductsView({
 
   const openAction = (action: ProductAction, product: Product) => {
     if (action === "edit") {
-      setEditingProduct(product);
+      setEditError(null);
+      setEditingUuid(product.uuid);
       return;
     }
 
@@ -94,67 +88,80 @@ export function ProductsView({
   };
 
   const handleCreate = async (input: CreateProduct) => {
-    if (submitting) {
+    if (createMutation.isPending) {
       return;
     }
 
-    setSubmitting(true);
+    setCreateError(null);
 
     try {
-      await onCreate(input);
+      await createMutation.mutateAsync(input);
       setCreateOpen(false);
       notify("success", "Producto creado correctamente.");
     } catch (error) {
-      notify(
-        "error",
-        `Error al crear un producto. ${mutationErrorMessage(error, "No se pudo crear el producto.")}`,
-      );
-    } finally {
-      setSubmitting(false);
+      const message = getErrorMessage(error, "No se pudo crear el producto.");
+      setCreateError(message);
+      notify("error", `Error al crear un producto. ${message}`);
     }
   };
 
   const handleUpdate = async (input: UpdateProduct) => {
-    if (!editingProduct || submitting) {
+    if (!editingUuid || updateMutation.isPending) {
       return;
     }
 
-    setSubmitting(true);
+    setEditError(null);
 
     try {
-      await onUpdate(editingProduct.uuid, input);
-      setEditingProduct(null);
+      await updateMutation.mutateAsync({ uuid: editingUuid, input });
+      setEditingUuid(null);
       notify("success", "Producto actualizado correctamente.");
     } catch (error) {
-      notify(
-        "error",
-        `Error al actualizar un producto. ${mutationErrorMessage(error, "No se pudo actualizar el producto.")}`,
+      const message = getErrorMessage(
+        error,
+        "No se pudo actualizar el producto.",
       );
-    } finally {
-      setSubmitting(false);
+      setEditError(message);
+      notify("error", `Error al actualizar un producto. ${message}`);
     }
   };
 
   const handleDelete = async () => {
-    if (!deletingProduct || deleting) {
+    if (!deletingProduct || deleteMutation.isPending) {
       return;
     }
 
-    setDeleting(true);
-
     try {
-      await onDelete(deletingProduct.uuid);
+      await deleteMutation.mutateAsync(deletingProduct.uuid);
       setDeletingProduct(null);
       notify("success", "Producto eliminado correctamente.");
     } catch (error) {
       notify(
         "error",
-        `Error al eliminar un producto. ${mutationErrorMessage(error, "No se pudo eliminar el producto.")}`,
+        `Error al eliminar un producto. ${getErrorMessage(error, "No se pudo eliminar el producto.")}`,
       );
-    } finally {
-      setDeleting(false);
     }
   };
+
+  const retry = () => {
+    void productsQuery.refetch();
+    void categoriesQuery.refetch();
+  };
+
+  const isInitialLoading =
+    (productsQuery.isPending && !productsQuery.data) ||
+    (categoriesQuery.isPending && !categoriesQuery.data);
+  const loadError = productsQuery.error ?? categoriesQuery.error;
+  const result = productsQuery.data;
+  const categories = categoriesQuery.data ?? [];
+  const catalogIsEmpty =
+    result !== undefined &&
+    result.meta.total === 0 &&
+    !hasActiveFilters(query);
+  const searchHasNoResults =
+    result !== undefined &&
+    result.meta.total === 0 &&
+    hasActiveFilters(query);
 
   return (
     <div className={styles.page}>
@@ -166,37 +173,41 @@ export function ProductsView({
         }
       />
 
-      <p className={styles.sessionNote}>
-        Los cambios de esta pantalla se conservan solo durante esta sesión y
-        todavía no se envían al servidor.
-      </p>
-
-      {catalog.status === "loading" ? (
+      {isInitialLoading ? (
         <div className={styles.skeleton} aria-busy="true" aria-live="polite">
           <Skeleton height="36px" />
           <Skeleton height="280px" />
         </div>
       ) : null}
 
-      {catalog.status === "error" ? (
+      {loadError && !result ? (
         <ErrorState
           title="No se pudieron cargar los productos"
-          description={catalog.message}
-          action={<Button onClick={onRetry}>Reintentar</Button>}
+          description={getErrorMessage(
+            loadError,
+            "No se pudieron cargar los productos.",
+          )}
+          action={<Button onClick={retry}>Reintentar</Button>}
         />
       ) : null}
 
-      {catalog.status === "success" && result ? (
+      {result && categoriesQuery.data ? (
         <>
+          {productsQuery.isFetching ? (
+            <p className={styles.sessionNote} aria-live="polite">
+              Actualizando productos...
+            </p>
+          ) : null}
+
           <ProductToolbar
             query={query}
-            categories={catalog.categories}
+            categories={categories}
             resultCount={result.meta.total}
             onQueryChange={updateQuery}
             onClear={() => setQuery(DEFAULT_PRODUCT_QUERY)}
           />
 
-          {catalog.products.length === 0 ? (
+          {catalogIsEmpty ? (
             <EmptyState
               icon={Package}
               title="Todavía no hay productos"
@@ -204,7 +215,7 @@ export function ProductsView({
             />
           ) : null}
 
-          {catalog.products.length > 0 && result.meta.total === 0 ? (
+          {searchHasNoResults ? (
             <EmptyState
               icon={SearchX}
               title="No hay resultados para esa búsqueda"
@@ -236,28 +247,55 @@ export function ProductsView({
         </>
       ) : null}
 
-      {catalog.status === "success" ? (
+      {categoriesQuery.data ? (
         <>
           <ProductFormModal
             mode="create"
             open={createOpen}
-            categories={catalog.categories}
-            submitting={submitting}
-            onClose={() => setCreateOpen(false)}
+            categories={categories}
+            submitting={createMutation.isPending}
+            serverError={createError}
+            onClose={() => {
+              setCreateOpen(false);
+              setCreateError(null);
+            }}
             onCreate={handleCreate}
             onUpdate={async () => undefined}
           />
           <ProductFormModal
             mode="edit"
-            open={editingProduct !== null}
-            categories={catalog.categories}
-            product={editingProduct ?? undefined}
-            submitting={submitting}
-            onClose={() => setEditingProduct(null)}
+            open={editingUuid !== null && editingQuery.data !== undefined}
+            categories={categories}
+            product={editingQuery.data}
+            submitting={updateMutation.isPending || editingQuery.isPending}
+            serverError={editError}
+            onClose={() => {
+              setEditingUuid(null);
+              setEditError(null);
+            }}
             onCreate={async () => undefined}
             onUpdate={handleUpdate}
           />
         </>
+      ) : null}
+
+      {editingUuid !== null && editingQuery.isError ? (
+        <ErrorState
+          title="No se pudo cargar el producto"
+          description={getErrorMessage(
+            editingQuery.error,
+            "No se pudo cargar el producto.",
+          )}
+          action={
+            <Button
+              onClick={() => {
+                void editingQuery.refetch();
+              }}
+            >
+              Reintentar
+            </Button>
+          }
+        />
       ) : null}
 
       <ConfirmDialog
@@ -269,9 +307,9 @@ export function ProductsView({
             : "Esta acción no se puede deshacer."
         }
         confirmLabel="Eliminar producto"
-        loading={deleting}
+        loading={deleteMutation.isPending}
         onCancel={() => {
-          if (!deleting) {
+          if (!deleteMutation.isPending) {
             setDeletingProduct(null);
           }
         }}
@@ -279,7 +317,6 @@ export function ProductsView({
           void handleDelete();
         }}
       />
-
     </div>
   );
 }

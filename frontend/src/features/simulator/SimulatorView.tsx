@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { Calculator } from "lucide-react";
-import type { UpdateProduct } from "@marginok/shared";
-import type { Product } from "../../api/contracts";
-import type { CatalogState } from "../catalog/useCatalog";
+import type { SimulateProduct, UpdateProduct } from "@marginok/shared";
+import type { Product, ProductSimulation } from "../../api/contracts";
+import { getErrorMessage } from "../../api/http-error";
 import {
   Button,
   Card,
@@ -12,8 +12,12 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { formatMoney, formatPercent } from "../../lib/format";
-import { CatalogMemoryError } from "../catalog/catalog-memory";
 import { useToast } from "../notifications/toast-context";
+import {
+  useAllProductsQuery,
+  useSimulateProduct,
+  useUpdateProduct,
+} from "../products/use-products";
 import { ApplySimulationDialog, type ApplyMode } from "./ApplySimulationDialog";
 import { FinancialComparison } from "./FinancialComparison";
 import { ProductSelector } from "./ProductSelector";
@@ -27,11 +31,15 @@ import {
 import styles from "./Simulator.module.css";
 
 interface SimulatorViewProps {
-  catalog: CatalogState;
   initialProductUuid?: string;
-  onRetry: () => void;
-  onApply: (uuid: string, input: UpdateProduct) => Promise<Product>;
 }
+
+type ConfirmedSimulation = {
+  productUuid: string;
+  inflationPercentage: string;
+  targetMargin: string;
+  result: ProductSimulation;
+};
 
 function valuesForProduct(product: Product | undefined): SimulationFormValues {
   return {
@@ -40,34 +48,46 @@ function valuesForProduct(product: Product | undefined): SimulationFormValues {
   };
 }
 
-export function SimulatorView({
-  catalog,
-  initialProductUuid,
-  onRetry,
-  onApply,
-}: SimulatorViewProps) {
+function sameSimulationInput(
+  confirmed: ConfirmedSimulation,
+  productUuid: string,
+  input: SimulateProduct,
+): boolean {
+  return (
+    confirmed.productUuid === productUuid &&
+    confirmed.inflationPercentage === input.inflation_percentage &&
+    confirmed.targetMargin === (input.target_margin ?? confirmed.targetMargin)
+  );
+}
+
+export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
   const { notify } = useToast();
+  const productsQuery = useAllProductsQuery();
+  const simulateMutation = useSimulateProduct();
+  const updateMutation = useUpdateProduct();
   const [search, setSearch] = useState("");
   const [selectedUuid, setSelectedUuid] = useState(initialProductUuid ?? "");
-  const [formValues, setFormValues] = useState<SimulationFormValues>(() => {
-    if (catalog.status !== "success") {
-      return valuesForProduct(undefined);
-    }
-
-    return valuesForProduct(
-      catalog.products.find((product) => product.uuid === initialProductUuid),
-    );
+  const [formValues, setFormValues] = useState<SimulationFormValues>({
+    inflation_percentage: "",
+    target_margin: "",
   });
+  const [hydratedUuid, setHydratedUuid] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<ConfirmedSimulation | null>(null);
+  const [simulationError, setSimulationError] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
-  const [applying, setApplying] = useState(false);
 
-  const selectedProduct =
-    catalog.status === "success"
-      ? catalog.products.find((product) => product.uuid === selectedUuid)
-      : undefined;
+  const products = productsQuery.data ?? [];
+  const selectedProduct = products.find((product) => product.uuid === selectedUuid);
+
+  if (selectedProduct && hydratedUuid !== selectedProduct.uuid) {
+    setHydratedUuid(selectedProduct.uuid);
+    setFormValues(valuesForProduct(selectedProduct));
+    setConfirmed(null);
+    setSimulationError(null);
+  }
 
   const parsed = parseSimulationValues(formValues);
-  const simulation = useMemo(() => {
+  const preview = useMemo(() => {
     if (!selectedProduct || !parsed.success) {
       return null;
     }
@@ -75,52 +95,100 @@ export function SimulatorView({
     return buildSimulationView(selectedProduct, parsed.data);
   }, [parsed, selectedProduct]);
 
-  const selectProduct = (uuid: string) => {
-    setSelectedUuid(uuid);
-    if (catalog.status !== "success") {
-      return;
+  const confirmedMatches =
+    selectedProduct !== undefined &&
+    parsed.success &&
+    confirmed !== null &&
+    sameSimulationInput(confirmed, selectedProduct.uuid, parsed.data);
+
+  const confirmedView = useMemo(() => {
+    if (!selectedProduct || !confirmedMatches || !confirmed) {
+      return null;
     }
 
-    const product = catalog.products.find((item) => item.uuid === uuid);
+    return buildSimulationView(selectedProduct, {
+      inflation_percentage: confirmed.inflationPercentage,
+      target_margin: confirmed.targetMargin,
+    });
+  }, [confirmed, confirmedMatches, selectedProduct]);
+
+  const selectProduct = (uuid: string) => {
+    setSelectedUuid(uuid);
+    const product = products.find((item) => item.uuid === uuid);
     setFormValues(valuesForProduct(product));
+    setHydratedUuid(uuid);
+    setConfirmed(null);
+    setSimulationError(null);
   };
 
   const resetParameters = () => {
     setFormValues(valuesForProduct(selectedProduct));
+    setConfirmed(null);
+    setSimulationError(null);
+  };
+
+  const handleConfirmSimulation = async () => {
+    if (!selectedProduct || !parsed.success || simulateMutation.isPending) {
+      return;
+    }
+
+    setSimulationError(null);
+
+    try {
+      const result = await simulateMutation.mutateAsync({
+        uuid: selectedProduct.uuid,
+        input: parsed.data,
+      });
+      setConfirmed({
+        productUuid: selectedProduct.uuid,
+        inflationPercentage: parsed.data.inflation_percentage,
+        targetMargin: parsed.data.target_margin ?? selectedProduct.target_margin,
+        result,
+      });
+    } catch (error) {
+      setConfirmed(null);
+      setSimulationError(
+        getErrorMessage(error, "No se pudo confirmar la simulación."),
+      );
+    }
   };
 
   const handleApply = async (mode: ApplyMode, saveMargin: boolean) => {
-    if (!selectedProduct || !simulation || applying) {
+    if (
+      !selectedProduct ||
+      !confirmed ||
+      !confirmedMatches ||
+      updateMutation.isPending
+    ) {
       return;
     }
 
     const patch: UpdateProduct = {
-      cost: simulation.adjustedCost,
+      cost: confirmed.result.adjusted_cost,
     };
 
-    if (mode === "cost-and-price" && simulation.suggestedPrice) {
-      patch.sale_price = simulation.suggestedPrice;
+    if (mode === "cost-and-price" && confirmed.result.suggested_price) {
+      patch.sale_price = confirmed.result.suggested_price;
     }
 
-    if (saveMargin && simulation.targetMargin !== selectedProduct.target_margin) {
-      patch.target_margin = simulation.targetMargin;
+    if (saveMargin && confirmed.result.target_margin !== selectedProduct.target_margin) {
+      patch.target_margin = confirmed.result.target_margin;
     }
-
-    setApplying(true);
 
     try {
-      const updated = await onApply(selectedProduct.uuid, patch);
+      const updated = await updateMutation.mutateAsync({
+        uuid: selectedProduct.uuid,
+        input: patch,
+      });
       setFormValues(valuesForProduct(updated));
+      setConfirmed(null);
       setApplyOpen(false);
-      notify("success", "Valores simulados aplicados en esta sesión.");
+      notify("success", "Valores simulados aplicados correctamente.");
     } catch (error) {
-      const message =
-        error instanceof CatalogMemoryError || error instanceof Error
-          ? error.message
-          : "No se pudieron aplicar los cambios.";
-      notify("error", `Error al aplicar los cambios. ${message}`);
-    } finally {
-      setApplying(false);
+      notify(
+        "error",
+        `Error al aplicar los cambios. ${getErrorMessage(error, "No se pudieron aplicar los cambios.")}`,
+      );
     }
   };
 
@@ -135,11 +203,12 @@ export function SimulatorView({
         una predicción oficial de inflación y no consulta fuentes externas.
       </p>
       <p className={styles.note}>
-        Los cambios aplicados se conservan solo durante esta sesión y todavía no
-        se envían al servidor.
+        La vista previa usa las funciones financieras compartidas. El resultado
+        confirmado proviene del servidor y no modifica el producto hasta que
+        apliques los nuevos valores.
       </p>
 
-      {catalog.status === "loading" ? (
+      {productsQuery.isPending ? (
         <div
           className={styles.skeleton}
           aria-busy="true"
@@ -151,15 +220,26 @@ export function SimulatorView({
         </div>
       ) : null}
 
-      {catalog.status === "error" ? (
+      {productsQuery.isError ? (
         <ErrorState
           title="No se pudo cargar el simulador"
-          description={catalog.message}
-          action={<Button onClick={onRetry}>Reintentar</Button>}
+          description={getErrorMessage(
+            productsQuery.error,
+            "No se pudo cargar el simulador.",
+          )}
+          action={
+            <Button
+              onClick={() => {
+                void productsQuery.refetch();
+              }}
+            >
+              Reintentar
+            </Button>
+          }
         />
       ) : null}
 
-      {catalog.status === "success" && catalog.products.length === 0 ? (
+      {productsQuery.isSuccess && products.length === 0 ? (
         <EmptyState
           icon={Calculator}
           title="No hay productos para simular"
@@ -167,11 +247,11 @@ export function SimulatorView({
         />
       ) : null}
 
-      {catalog.status === "success" && catalog.products.length > 0 ? (
+      {productsQuery.isSuccess && products.length > 0 ? (
         <>
           <Card title="Producto">
             <ProductSelector
-              products={catalog.products}
+              products={products}
               search={search}
               selectedUuid={selectedUuid}
               onSearchChange={setSearch}
@@ -227,28 +307,53 @@ export function SimulatorView({
               <Card title="Parámetros de la simulación">
                 <SimulationForm
                   values={formValues}
-                  onChange={setFormValues}
+                  onChange={(values) => {
+                    setFormValues(values);
+                    setSimulationError(null);
+                  }}
                   onReset={resetParameters}
                 />
+                <div className={styles.actions}>
+                  <Button
+                    onClick={() => {
+                      void handleConfirmSimulation();
+                    }}
+                    disabled={!parsed.success || simulateMutation.isPending}
+                    loading={simulateMutation.isPending}
+                  >
+                    Confirmar simulación
+                  </Button>
+                </div>
+                {simulationError ? (
+                  <p className={styles.note} role="alert">
+                    {simulationError}
+                  </p>
+                ) : null}
+                {confirmed && !confirmedMatches ? (
+                  <p className={styles.note} role="status">
+                    Los parámetros cambiaron. Confirmá de nuevo la simulación
+                    antes de aplicar los valores.
+                  </p>
+                ) : null}
               </Card>
 
               <Card title="Resultados">
                 <SimulationResults
-                  simulation={simulation}
+                  simulation={confirmedView ?? preview}
                   invalid={!parsed.success && formValues.inflation_percentage !== ""}
                 />
               </Card>
 
-              {simulation ? (
+              {preview ? (
                 <Card title="Comparación financiera">
-                  <FinancialComparison simulation={simulation} />
+                  <FinancialComparison simulation={confirmedView ?? preview} />
                 </Card>
               ) : null}
 
               <div className={styles.actions}>
                 <Button
                   onClick={() => setApplyOpen(true)}
-                  disabled={!simulation || applying}
+                  disabled={!confirmedMatches || updateMutation.isPending}
                 >
                   Aplicar nuevos valores
                 </Button>
@@ -258,15 +363,15 @@ export function SimulatorView({
         </>
       ) : null}
 
-      {selectedProduct && simulation ? (
+      {selectedProduct && confirmedView ? (
         <ApplySimulationDialog
           key={`${selectedProduct.uuid}-${applyOpen}`}
           open={applyOpen}
           product={selectedProduct}
-          simulation={simulation}
-          applying={applying}
+          simulation={confirmedView}
+          applying={updateMutation.isPending}
           onCancel={() => {
-            if (!applying) {
+            if (!updateMutation.isPending) {
               setApplyOpen(false);
             }
           }}

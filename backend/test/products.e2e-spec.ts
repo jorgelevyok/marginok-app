@@ -100,6 +100,24 @@ describe('Products (integration)', () => {
       );
     });
 
+    it('filters by margin status across the full catalog', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/products')
+        .query({ margin_status: 'below', limit: 100 })
+        .expect(200);
+
+      expect(response.body.data.length).toBeGreaterThan(0);
+      expect(
+        response.body.data.every(
+          (product: { current_margin: string | null; target_margin: string }) =>
+            product.current_margin !== null &&
+            Number(product.current_margin) >= 0 &&
+            Number(product.current_margin) < Number(product.target_margin),
+        ),
+      ).toBe(true);
+      expect(response.body.meta.total).toBe(response.body.data.length);
+    });
+
     it('filters by category UUID', async () => {
       const response = await request(app.getHttpServer())
         .get('/products')
@@ -154,6 +172,7 @@ describe('Products (integration)', () => {
         limit: '101',
         sort_by: 'stock',
         category_uuid: 'lacteos',
+        margin_status: 'ok',
       };
       const response = await request(app.getHttpServer())
         .get('/products')

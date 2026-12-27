@@ -1,28 +1,20 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { CATEGORY_FIXTURES, PRODUCT_FIXTURES } from "../fixtures/catalog";
-import { DashboardView } from "../features/dashboard/DashboardView";
+import { PRODUCT_FIXTURES } from "../fixtures/catalog";
+import { DashboardPage } from "./DashboardPage";
 import { buildDashboardMetrics } from "../features/dashboard/dashboard-metrics";
 import { formatPercent } from "../lib/format";
+import { installNetworkFailure } from "../test/mock-api";
 import { renderWithRouter } from "../test/render";
 
 describe("DashboardView", () => {
-  it("renders the main indicators and review list", () => {
+  it("renders the main indicators and review list", async () => {
     const metrics = buildDashboardMetrics(PRODUCT_FIXTURES);
 
-    renderWithRouter(
-      <DashboardView
-        catalog={{
-          status: "success",
-          products: PRODUCT_FIXTURES,
-          categories: CATEGORY_FIXTURES,
-        }}
-        onRetry={() => undefined}
-      />,
-    );
+    renderWithRouter(<DashboardPage />, "/dashboard");
 
-    expect(screen.getByRole("heading", { name: "Resumen" })).toBeInTheDocument();
-    const indicators = screen.getByRole("region", {
+    expect(await screen.findByRole("heading", { name: "Resumen" })).toBeInTheDocument();
+    const indicators = await screen.findByRole("region", {
       name: "Indicadores principales",
     });
     expect(indicators).toHaveTextContent(String(metrics.totalProducts));
@@ -37,5 +29,15 @@ describe("DashboardView", () => {
       "href",
       "/products",
     );
+  });
+
+  it("shows a connection error instead of hardcoded indicators", async () => {
+    installNetworkFailure();
+    renderWithRouter(<DashboardPage />, "/dashboard");
+
+    expect(await screen.findByText("No se pudo cargar el resumen")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Indicadores principales" }),
+    ).not.toBeInTheDocument();
   });
 });

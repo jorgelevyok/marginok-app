@@ -12,6 +12,7 @@ interface ProductFormModalProps {
   categories: readonly Category[];
   product?: Product;
   submitting: boolean;
+  serverError?: string | null;
   onClose: () => void;
   onCreate: (input: CreateProduct) => Promise<void>;
   onUpdate: (input: UpdateProduct) => Promise<void>;
@@ -23,6 +24,7 @@ export function ProductFormModal({
   categories,
   product,
   submitting,
+  serverError = null,
   onClose,
   onCreate,
   onUpdate,
@@ -82,6 +84,7 @@ export function ProductFormModal({
             categories={categories}
             product={product}
             submitting={submitting}
+            serverError={serverError}
             onCreate={onCreate}
             onUpdate={onUpdate}
             onDirtyChange={setDirty}

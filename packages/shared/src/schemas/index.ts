@@ -6,6 +6,7 @@ export {
 } from './money.schema.js';
 export {
   createProductSchema,
+  marginStatusSchema,
   productListQuerySchema,
   productNameSchema,
   productSkuSchema,
@@ -13,11 +14,34 @@ export {
   productSortOrderSchema,
   updateProductSchema,
   type CreateProduct,
+  type MarginStatus,
   type ProductListQuery,
   type ProductSortBy,
   type ProductSortOrder,
   type UpdateProduct,
 } from './product.schema.js';
+export {
+  categoryListResponseSchema,
+  categoryResponseSchema,
+  dashboardSummaryResponseSchema,
+  dashboardSummarySchema,
+  paginationMetaSchema,
+  productItemResponseSchema,
+  productListResponseSchema,
+  productResponseSchema,
+  productSimulationResponseSchema,
+  productSimulationSchema,
+  type CategoryListResponse,
+  type CategoryResponse,
+  type DashboardSummary,
+  type DashboardSummaryResponse,
+  type PaginationMeta,
+  type ProductItemResponse,
+  type ProductListResponse,
+  type ProductResponse,
+  type ProductSimulation,
+  type ProductSimulationResponse,
+} from './response.schema.js';
 export {
   inflationPercentageSchema,
   simulateProductSchema,

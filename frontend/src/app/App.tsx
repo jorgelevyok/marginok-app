@@ -1,11 +1,14 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { CatalogProvider } from "../features/catalog/CatalogProvider";
 import { ToastProvider } from "../features/notifications/ToastProvider";
 import { AppLayout } from "../layouts/AppLayout";
 import { DashboardPage } from "../pages/DashboardPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ProductsPage } from "../pages/ProductsPage";
 import { SimulatorPage } from "../pages/SimulatorPage";
+import { createQueryClient } from "./query-client";
+
+const queryClient = createQueryClient();
 
 export function AppRoutes() {
   return (
@@ -23,12 +26,12 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <CatalogProvider>
+    <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <BrowserRouter>
           <AppRoutes />
         </BrowserRouter>
       </ToastProvider>
-    </CatalogProvider>
+    </QueryClientProvider>
   );
 }
