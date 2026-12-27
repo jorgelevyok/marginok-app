@@ -1,9 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
-describe('AppModule (e2e)', () => {
-  let app: INestApplication;
+describe('Health (e2e)', () => {
+  let app: INestApplication<App>;
 
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -14,8 +16,17 @@ describe('AppModule (e2e)', () => {
     await app.init();
   });
 
-  it('boots the application', () => {
-    expect(app).toBeDefined();
+  it('/health (GET)', async () => {
+    const response = await request(app.getHttpServer()).get('/health').expect(200);
+
+    expect(response.body).toMatchObject({
+      status: 'ok',
+      info: {
+        database: {
+          status: 'up',
+        },
+      },
+    });
   });
 
   afterEach(async () => {

@@ -1,13 +1,17 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { AppModule } from './app.module.js';
+import { envSchema } from './config/env.validation.js';
 
-describe('AppModule', () => {
-  it('compiles the root module', async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
+describe('envSchema', () => {
+  it('accepts the documented database settings', () => {
+    const result = envSchema.parse({
+      PORT: '3000',
+      DATABASE_HOST: 'localhost',
+      DATABASE_PORT: '5434',
+      DATABASE_USER: 'marginok',
+      DATABASE_PASSWORD: 'marginok_dev',
+      DATABASE_NAME: 'marginok',
+    });
 
-    expect(module).toBeDefined();
-    await module.close();
+    expect(result.PORT).toBe(3000);
+    expect(result.DATABASE_PORT).toBe(5434);
   });
 });
