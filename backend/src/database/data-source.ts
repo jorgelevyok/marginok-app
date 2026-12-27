@@ -1,14 +1,9 @@
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { DataSource, type DataSourceOptions } from 'typeorm';
+import { loadEnvFile } from '../config/load-env.js';
 import { Category } from '../modules/categories/category.entity.js';
 import { Product } from '../modules/products/product.entity.js';
 
-const envPath = resolve(import.meta.dirname, '../../.env');
-
-if (existsSync(envPath)) {
-  process.loadEnvFile(envPath);
-}
+loadEnvFile();
 
 function requiredEnv(name: string): string {
   const value = process.env[name];

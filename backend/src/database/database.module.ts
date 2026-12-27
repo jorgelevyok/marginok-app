@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { CreateProductsAndCategories1798311216942 } from './migrations/1798311216942-CreateProductsAndCategories.js';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         database: configService.getOrThrow<string>('DATABASE_NAME'),
         autoLoadEntities: true,
         synchronize: false,
-        migrations: ['dist/database/migrations/*.js'],
+        migrations: [CreateProductsAndCategories1798311216942],
         migrationsRun: true,
       }),
     }),
