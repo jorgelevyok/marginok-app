@@ -12,7 +12,7 @@
     "dev": "npm run db:up && npm run build -w @marginok/shared && concurrently --kill-others-on-fail --names shared,backend,frontend \"npm run dev -w @marginok/shared\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "build": "npm run build -w @marginok/shared && npm run build -w backend && npm run build -w frontend",
     "lint": "npm run lint -w @marginok/shared && npm run lint -w backend && npm run lint -w frontend",
-    "test": "npm run test -w backend",
+    "test": "npm run test -w @marginok/shared && npm run test -w backend",
     "test:e2e": "npm run test:e2e -w backend",
     "db:up": "docker compose up -d --wait --wait-timeout 60",
     "db:down": "docker compose down",
