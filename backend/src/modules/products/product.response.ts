@@ -1,3 +1,7 @@
+import {
+  calculateProductMetrics,
+  type CostSimulationResult,
+} from '@marginok/shared';
 import type { Product } from './product.entity.js';
 
 export type ProductCategoryResponse = {
@@ -12,9 +16,20 @@ export type ProductResponse = {
   cost: string;
   sale_price: string;
   target_margin: string;
+  profit: string;
+  current_margin: string | null;
+  suggested_price: string | null;
+  markup: string | null;
+  price_difference: string | null;
   category: ProductCategoryResponse;
   created_at: string;
   updated_at: string;
+};
+
+export type ProductSimulationResponse = {
+  data: CostSimulationResult & {
+    uuid: string;
+  };
 };
 
 export type PaginationMeta = {
@@ -34,6 +49,12 @@ export type ProductItemResponse = {
 };
 
 export function toProductResponse(product: Product): ProductResponse {
+  const metrics = calculateProductMetrics({
+    cost: product.cost,
+    salePrice: product.salePrice,
+    targetMargin: product.targetMargin,
+  });
+
   return {
     uuid: product.uuid,
     name: product.name,
@@ -41,6 +62,7 @@ export function toProductResponse(product: Product): ProductResponse {
     cost: product.cost,
     sale_price: product.salePrice,
     target_margin: product.targetMargin,
+    ...metrics,
     category: {
       uuid: product.category.uuid,
       name: product.category.name,

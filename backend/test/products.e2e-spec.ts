@@ -54,6 +54,15 @@ describe('Products and categories (e2e)', () => {
       }),
     );
     expect(response.body.data[0]?.id).toBeUndefined();
+    expect(response.body.data[0]).toEqual(
+      expect.objectContaining({
+        profit: expect.any(String),
+        current_margin: expect.any(String),
+        suggested_price: expect.any(String),
+        markup: expect.any(String),
+        price_difference: expect.any(String),
+      }),
+    );
   });
 
   it('POST /products rejects invalid data with shared Zod messages', async () => {
@@ -124,5 +133,41 @@ describe('Products and categories (e2e)', () => {
     await request(app.getHttpServer())
       .get('/products/22222222-2222-4222-8222-222222222299')
       .expect(404);
+  });
+
+  it('POST /products/:uuid/simulate does not persist product changes', async () => {
+    const listed = await request(app.getHttpServer())
+      .get('/products')
+      .query({ search: 'Playadito', limit: 1 })
+      .expect(200);
+    const product = listed.body.data[0] as {
+      uuid: string;
+      cost: string;
+      sale_price: string;
+      target_margin: string;
+    };
+
+    const simulation = await request(app.getHttpServer())
+      .post(`/products/${product.uuid}/simulate`)
+      .send({ inflation_percentage: '10.00' })
+      .expect(200);
+
+    expect(simulation.body.data).toEqual(
+      expect.objectContaining({
+        uuid: product.uuid,
+        original_cost: product.cost,
+        current_sale_price: product.sale_price,
+        target_margin: product.target_margin,
+      }),
+    );
+    expect(simulation.body.data.adjusted_cost).not.toBe(product.cost);
+
+    const persisted = await request(app.getHttpServer())
+      .get(`/products/${product.uuid}`)
+      .expect(200);
+
+    expect(persisted.body.data.cost).toBe(product.cost);
+    expect(persisted.body.data.sale_price).toBe(product.sale_price);
+    expect(persisted.body.data.target_margin).toBe(product.target_margin);
   });
 });

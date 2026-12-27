@@ -4,11 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type {
-  CreateProduct,
-  ProductListQuery,
-  ProductSortBy,
-  UpdateProduct,
+import {
+  calculateCostSimulation,
+  type CreateProduct,
+  type ProductListQuery,
+  type ProductSortBy,
+  type SimulateProduct,
+  type UpdateProduct,
 } from '@marginok/shared';
 import { Repository } from 'typeorm';
 import { isUniqueViolation } from '../../common/database/is-unique-violation.js';
@@ -18,6 +20,7 @@ import {
   toProductResponse,
   type ProductItemResponse,
   type ProductListResponse,
+  type ProductSimulationResponse,
 } from './product.response.js';
 
 const SORT_COLUMNS: Record<ProductSortBy, string> = {
@@ -140,6 +143,26 @@ export class ProductsService {
     }
 
     return this.findOne(uuid);
+  }
+
+  async simulate(
+    uuid: string,
+    dto: SimulateProduct,
+  ): Promise<ProductSimulationResponse> {
+    const product = await this.findProductByUuid(uuid);
+    const targetMargin = dto.target_margin ?? product.targetMargin;
+
+    return {
+      data: {
+        uuid: product.uuid,
+        ...calculateCostSimulation({
+          cost: product.cost,
+          salePrice: product.salePrice,
+          targetMargin,
+          inflationPercentage: dto.inflation_percentage,
+        }),
+      },
+    };
   }
 
   async remove(uuid: string): Promise<void> {

@@ -12,6 +12,7 @@ describe('ProductsController', () => {
     findOne: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    simulate: vi.fn(),
     remove: vi.fn(),
   };
 
@@ -138,6 +139,37 @@ describe('ProductsController', () => {
       sale_price: '3990.00',
       target_margin: '0.00',
     });
+  });
+
+  it('rejects an invalid simulation payload with the shared Zod messages', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/products/22222222-2222-4222-8222-222222222201/simulate')
+      .send({ inflation_percentage: -5, target_margin: 100 })
+      .expect(400);
+
+    expect(response.body.message).toEqual(
+      expect.arrayContaining([
+        'El porcentaje de inflación no puede ser negativo',
+        'El margen deseado debe ser mayor o igual a 0 y menor a 100, con hasta 2 decimales',
+      ]),
+    );
+    expect(productsService.simulate).not.toHaveBeenCalled();
+  });
+
+  it('simulates a cost increase and returns 200', async () => {
+    productsService.simulate.mockResolvedValue({
+      data: { uuid: '22222222-2222-4222-8222-222222222201' },
+    });
+
+    await request(app.getHttpServer())
+      .post('/products/22222222-2222-4222-8222-222222222201/simulate')
+      .send({ inflation_percentage: '10.00' })
+      .expect(200);
+
+    expect(productsService.simulate).toHaveBeenCalledWith(
+      '22222222-2222-4222-8222-222222222201',
+      { inflation_percentage: '10.00' },
+    );
   });
 
   it('deletes a product and returns 204', async () => {

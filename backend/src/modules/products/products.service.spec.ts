@@ -90,6 +90,11 @@ describe('ProductsService', () => {
           cost: product.cost,
           sale_price: product.salePrice,
           target_margin: product.targetMargin,
+          profit: '1140.00',
+          current_margin: '28.57',
+          suggested_price: '3958.34',
+          markup: '40.00',
+          price_difference: '-31.66',
           category: { uuid: category.uuid, name: category.name },
           created_at: '2026-01-03T00:00:00.000Z',
           updated_at: '2026-01-04T00:00:00.000Z',
@@ -200,6 +205,28 @@ describe('ProductsService', () => {
       { id: product.id },
       { salePrice: '4100.00', categoryId: category.id },
     );
+  });
+
+  it('simulates a cost increase without persisting changes', async () => {
+    products.findOne.mockResolvedValue(product);
+
+    await expect(
+      service.simulate(product.uuid, { inflation_percentage: '10.00' }),
+    ).resolves.toEqual({
+      data: {
+        uuid: product.uuid,
+        original_cost: '2850.00',
+        adjusted_cost: '3135.00',
+        current_sale_price: '3990.00',
+        suggested_price: '4354.17',
+        target_margin: '28.00',
+        price_difference: '364.17',
+        resulting_margin: '21.43',
+      },
+    });
+
+    expect(products.update).not.toHaveBeenCalled();
+    expect(products.save).not.toHaveBeenCalled();
   });
 
   it('deletes a product by UUID', async () => {

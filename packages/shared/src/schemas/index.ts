@@ -18,4 +18,10 @@ export {
   type ProductSortOrder,
   type UpdateProduct,
 } from './product.schema.js';
+export {
+  inflationPercentageSchema,
+  simulateProductSchema,
+  type InflationPercentage,
+  type SimulateProduct,
+} from './simulation.schema.js';
 export { uuidSchema, type Uuid } from './uuid.schema.js';
