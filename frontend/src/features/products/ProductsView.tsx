@@ -31,6 +31,14 @@ import {
 } from "./use-products";
 import styles from "./ProductsView.module.css";
 import type { Product } from "../../api/contracts";
+import {
+  buildOptimisticProduct,
+} from "./optimistic-product-cache";
+import {
+  isProductUpdatePending,
+} from "./product-update-lock";
+import { productUpdateLiveMessage } from "./product-update-status";
+import { useProductUpdatePhase } from "./use-product-update-status";
 
 function hasActiveFilters(query: ProductQuery): boolean {
   return (
@@ -49,6 +57,9 @@ export function ProductsView() {
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+  const [retryProduct, setRetryProduct] = useState<Product | null>(null);
+  const [retryFormKey, setRetryFormKey] = useState(0);
+  const [statusProduct, setStatusProduct] = useState<Product | null>(null);
 
   const listQuery = useMemo(() => toProductListQuery(query), [query]);
   const productsQuery = useProductsQuery(listQuery);
@@ -74,7 +85,12 @@ export function ProductsView() {
 
   const openAction = (action: ProductAction, product: Product) => {
     if (action === "edit") {
+      if (isProductUpdatePending(product.uuid)) {
+        return;
+      }
+
       setEditError(null);
+      setRetryProduct(null);
       setEditingUuid(product.uuid);
       return;
     }
@@ -106,23 +122,42 @@ export function ProductsView() {
   };
 
   const handleUpdate = async (input: UpdateProduct) => {
-    if (!editingUuid || updateMutation.isPending) {
+    if (!editingUuid || isProductUpdatePending(editingUuid)) {
       return;
     }
 
+    const uuid = editingUuid;
+    const current =
+      retryProduct ??
+      editingQuery.data ??
+      productsQuery.data?.data.find((product) => product.uuid === uuid);
+
     setEditError(null);
+    setStatusProduct(current ?? null);
+    setEditingUuid(null);
+    setRetryProduct(null);
 
     try {
-      await updateMutation.mutateAsync({ uuid: editingUuid, input });
-      setEditingUuid(null);
+      await updateMutation.mutateAsync({ uuid, input });
       notify("success", "Producto actualizado correctamente.");
     } catch (error) {
-      const message = getErrorMessage(
+      const detail = getErrorMessage(
         error,
         "No se pudo actualizar el producto.",
       );
-      setEditError(message);
-      notify("error", `Error al actualizar un producto. ${message}`);
+      if (current) {
+        setRetryProduct(
+          buildOptimisticProduct(current, input, categoriesQuery.data),
+        );
+        setRetryFormKey((value) => value + 1);
+        setEditingUuid(uuid);
+        setStatusProduct(current);
+      }
+      setEditError(detail);
+      notify(
+        "error",
+        `No se pudo actualizar el producto. Se restauraron los valores anteriores. ${detail}`,
+      );
     }
   };
 
@@ -199,6 +234,8 @@ export function ProductsView() {
             </p>
           ) : null}
 
+          <ProductUpdateLiveRegion product={statusProduct} />
+
           <ProductToolbar
             query={query}
             categories={categories}
@@ -266,12 +303,17 @@ export function ProductsView() {
             mode="edit"
             open={editingUuid !== null && editingQuery.data !== undefined}
             categories={categories}
-            product={editingQuery.data}
-            submitting={updateMutation.isPending || editingQuery.isPending}
+            product={retryProduct ?? editingQuery.data}
+            formKey={`${editingUuid ?? "edit"}-${retryFormKey}`}
+            submitting={
+              (editingUuid !== null && isProductUpdatePending(editingUuid)) ||
+              editingQuery.isPending
+            }
             serverError={editError}
             onClose={() => {
               setEditingUuid(null);
               setEditError(null);
+              setRetryProduct(null);
             }}
             onCreate={async () => undefined}
             onUpdate={handleUpdate}
@@ -318,5 +360,18 @@ export function ProductsView() {
         }}
       />
     </div>
+  );
+}
+
+function ProductUpdateLiveRegion({ product }: { product: Product | null }) {
+  const phase = useProductUpdatePhase(product?.uuid ?? "");
+  const message = product
+    ? productUpdateLiveMessage(phase, product.name)
+    : null;
+
+  return (
+    <p className={styles.sessionNote} aria-live="polite">
+      {message}
+    </p>
   );
 }

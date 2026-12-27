@@ -111,6 +111,18 @@ curl -X POST "http://localhost:3000/products" ^
   -d "{\"name\":\"Mermelada La Campagnola 454 g\",\"sku\":\"ALM-MER-CAM-454\",\"category_uuid\":\"11111111-1111-4111-8111-111111111101\",\"cost\":\"1450.00\",\"sale_price\":\"2100.00\",\"target_margin\":\"30.00\"}"
 ```
 
+## Actualizaciones optimistas y rollback
+
+El detalle del flujo, el snapshot, el rollback y la demostración de fallos está en el README de la raíz, sección **Actualizaciones optimistas y rollback**.
+
+Para habilitar el fallo controlado en desarrollo o testing:
+
+```env
+ENABLE_DEMO_FAILURES=true
+```
+
+Luego enviá `X-Demo-Failure: 1` en un `PATCH /products/:uuid`. La API espera 1500 ms, responde 500 y no modifica PostgreSQL. En producción el mecanismo no se activa.
+
 Actualizar un producto:
 
 ```bash

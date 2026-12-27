@@ -4,12 +4,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type {
-  CreateProduct,
-  ProductListQuery,
-  SimulateProduct,
-  UpdateProduct,
+import {
+  updateProductSchema,
+  type CreateProduct,
+  type ProductListQuery,
+  type SimulateProduct,
+  type UpdateProduct,
 } from "@marginok/shared";
+import type { Category } from "../../api/contracts";
 import {
   createProduct,
   deleteProduct,
@@ -20,6 +22,19 @@ import {
   updateProduct,
 } from "../../api/products-api";
 import { queryKeys } from "../../app/query-client";
+import {
+  buildOptimisticProduct,
+  findCachedProduct,
+  restoreProductCaches,
+  snapshotProductCaches,
+  writeProductToCaches,
+  type ProductCacheSnapshot,
+} from "./optimistic-product-cache";
+import {
+  tryLockProductUpdate,
+  unlockProductUpdate,
+} from "./product-update-lock";
+import { setProductUpdatePhase } from "./product-update-status";
 
 async function invalidateCatalog(queryClient: ReturnType<typeof useQueryClient>) {
   await Promise.all([
@@ -38,7 +53,7 @@ export function useProductsQuery(query: ProductListQuery) {
 
 export function useAllProductsQuery() {
   return useQuery({
-    queryKey: [...queryKeys.products, "all"],
+    queryKey: queryKeys.allProducts,
     queryFn: ({ signal }) => listAllProducts(signal),
   });
 }
@@ -66,10 +81,63 @@ export function useUpdateProduct() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ uuid, input }: { uuid: string; input: UpdateProduct }) =>
-      updateProduct(uuid, input),
-    onSuccess: async () => {
-      await invalidateCatalog(queryClient);
+    mutationFn: ({ uuid, input }: { uuid: string; input: UpdateProduct }) => {
+      const parsed = updateProductSchema.parse(input);
+      return updateProduct(uuid, parsed);
+    },
+    onMutate: async ({ uuid, input }) => {
+      const parsed = updateProductSchema.parse(input);
+
+      if (!tryLockProductUpdate(uuid)) {
+        throw new Error(
+          "Hay una actualización pendiente para este producto. Esperá a que termine.",
+        );
+      }
+
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: queryKeys.products }),
+        queryClient.cancelQueries({ queryKey: queryKeys.dashboard }),
+      ]);
+
+      const snapshot = snapshotProductCaches(queryClient, uuid);
+      const current = findCachedProduct(queryClient, uuid);
+      const categories = queryClient.getQueryData<Category[]>(
+        queryKeys.categories,
+      );
+
+      if (current) {
+        const optimistic = buildOptimisticProduct(current, parsed, categories);
+        snapshot.dashboardRebuilt = writeProductToCaches(
+          queryClient,
+          optimistic,
+        );
+      }
+
+      setProductUpdatePhase(uuid, "pending");
+      return { snapshot, locked: true as const };
+    },
+    onSuccess: (product) => {
+      writeProductToCaches(queryClient, product);
+      setProductUpdatePhase(product.uuid, "confirmed");
+    },
+    onError: (
+      _error,
+      variables,
+      context: { snapshot: ProductCacheSnapshot; locked: true } | undefined,
+    ) => {
+      if (context?.snapshot) {
+        restoreProductCaches(queryClient, context.snapshot);
+        setProductUpdatePhase(variables.uuid, "restored");
+        return;
+      }
+
+      setProductUpdatePhase(variables.uuid, "failed");
+    },
+    onSettled: async (_data, _error, variables, context) => {
+      if (context?.locked) {
+        unlockProductUpdate(variables.uuid);
+        await invalidateCatalog(queryClient);
+      }
     },
   });
 }

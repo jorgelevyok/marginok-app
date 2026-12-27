@@ -25,6 +25,7 @@ export const queryKeys = {
   products: ["products"] as const,
   productList: (query: unknown) => ["products", "list", query] as const,
   product: (uuid: string) => ["products", "detail", uuid] as const,
+  allProducts: ["products", "all"] as const,
   categories: ["categories"] as const,
   dashboard: ["dashboard", "summary"] as const,
 };

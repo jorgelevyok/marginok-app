@@ -5,6 +5,8 @@ import { IconButton, Tooltip } from "../../components/ui";
 import { formatMoney, formatPercent } from "../../lib/format";
 import { getProductMarginStatus } from "../../lib/margin-status";
 import { MarginBadge } from "./MarginBadge";
+import { ProductUpdateStatus } from "./ProductUpdateStatus";
+import { isProductUpdatePending } from "./product-update-lock";
 import styles from "./ProductTable.module.css";
 
 export type ProductAction = "edit" | "delete" | "simulate";
@@ -92,10 +94,14 @@ export function ProductTable({
           </tr>
         </thead>
         <tbody>
-          {products.map((product) => (
-            <tr key={product.uuid}>
+          {products.map((product) => {
+            const pending = isProductUpdatePending(product.uuid);
+
+            return (
+            <tr key={product.uuid} aria-busy={pending || undefined}>
               <th scope="row" className={styles.productName}>
                 {product.name}
+                <ProductUpdateStatus uuid={product.uuid} />
               </th>
               <td>{product.sku}</td>
               <td>{product.category.name}</td>
@@ -120,6 +126,7 @@ export function ProductTable({
                     <IconButton
                       label={`Editar ${product.name}`}
                       icon={Pencil}
+                      disabled={pending}
                       onClick={() => onAction("edit", product)}
                     />
                   </Tooltip>
@@ -140,7 +147,8 @@ export function ProductTable({
                 </div>
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

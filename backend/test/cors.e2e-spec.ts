@@ -34,4 +34,47 @@ describe('CORS (integration)', () => {
 
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
+
+  it('does not allow the demo failure header when the mechanism is disabled', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/products')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'PATCH')
+      .set('Access-Control-Request-Headers', 'X-Demo-Failure')
+      .expect(204);
+
+    const allowed = String(
+      response.headers['access-control-allow-headers'] ?? '',
+    ).toLowerCase();
+    expect(allowed.includes('x-demo-failure')).toBe(false);
+  });
+});
+
+describe('CORS demo failures enabled (integration)', () => {
+  let app: INestApplication<App>;
+  const originalFlag = process.env.ENABLE_DEMO_FAILURES;
+
+  beforeAll(async () => {
+    process.env.ENABLE_DEMO_FAILURES = 'true';
+    ({ app } = await createTestApp());
+  });
+
+  afterAll(async () => {
+    process.env.ENABLE_DEMO_FAILURES = originalFlag;
+    await app.close();
+  });
+
+  it('allows the demo failure header only when the mechanism is enabled', async () => {
+    const response = await request(app.getHttpServer())
+      .options('/products')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'PATCH')
+      .set('Access-Control-Request-Headers', 'X-Demo-Failure')
+      .expect(204);
+
+    const allowed = String(
+      response.headers['access-control-allow-headers'] ?? '',
+    ).toLowerCase();
+    expect(allowed.includes('x-demo-failure')).toBe(true);
+  });
 });

@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL: string;
+  readonly VITE_ENABLE_DEMO_FAILURES?: string;
 }
 
 interface ImportMeta {

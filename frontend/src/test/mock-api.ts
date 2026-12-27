@@ -32,6 +32,20 @@ type MockCatalog = {
 
 let catalog: MockCatalog = createCatalog();
 
+type PatchHold = {
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+};
+
+let patchHold: PatchHold | null = null;
+let patchFailure: {
+  status: number | null;
+  message: string;
+  kind: "http" | "network";
+} | null = null;
+let patchResponseOverride: Product | null = null;
+
 function createCatalog(
   products: readonly Product[] = PRODUCT_FIXTURES,
   categories: readonly Category[] = CATEGORY_FIXTURES,
@@ -239,7 +253,33 @@ async function mockTransport(config: HttpRequestConfig): Promise<HttpResponse> {
     }
 
     if (config.method === "PATCH") {
-      return updateProduct(uuid, config.body);
+      if (patchHold) {
+        const hold = patchHold;
+        patchHold = null;
+        await hold.promise;
+      }
+
+      if (patchFailure) {
+        const failure = patchFailure;
+        patchFailure = null;
+        throw new HttpError(failure.message, {
+          status: failure.status,
+          messages: [failure.message],
+          kind: failure.kind,
+        });
+      }
+
+      const response = updateProduct(uuid, config.body);
+      if (patchResponseOverride) {
+        const override = patchResponseOverride;
+        patchResponseOverride = null;
+        catalog.products = catalog.products.map((product) =>
+          product.uuid === uuid ? override : product,
+        );
+        return json(200, { data: override });
+      }
+
+      return response;
     }
 
     if (config.method === "DELETE") {
@@ -309,7 +349,42 @@ export function installCreateFailure(status: number, message: string): void {
   });
 }
 
+export function holdNextPatch(): {
+  release: () => void;
+  fail: (status: number | null, message: string, kind?: "http" | "network") => void;
+} {
+  let resolveHold: () => void = () => undefined;
+  let rejectHold: (error: unknown) => void = () => undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    resolveHold = resolve;
+    rejectHold = reject;
+  });
+
+  patchHold = {
+    promise,
+    resolve: resolveHold,
+    reject: rejectHold,
+  };
+
+  return {
+    release: () => {
+      resolveHold();
+    },
+    fail: (status, message, kind = status === null ? "network" : "http") => {
+      patchFailure = { status, message, kind };
+      resolveHold();
+    },
+  };
+}
+
+export function overrideNextPatchResponse(product: Product): void {
+  patchResponseOverride = product;
+}
+
 export function resetMockApi(): void {
   catalog = createCatalog();
+  patchHold = null;
+  patchFailure = null;
+  patchResponseOverride = null;
   resetHttpTransport();
 }

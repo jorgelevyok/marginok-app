@@ -11,6 +11,7 @@ interface ProductFormModalProps {
   open: boolean;
   categories: readonly Category[];
   product?: Product;
+  formKey?: string;
   submitting: boolean;
   serverError?: string | null;
   onClose: () => void;
@@ -23,6 +24,7 @@ export function ProductFormModal({
   open,
   categories,
   product,
+  formKey,
   submitting,
   serverError = null,
   onClose,
@@ -78,7 +80,7 @@ export function ProductFormModal({
       >
         {open ? (
           <ProductForm
-            key={product?.uuid ?? "create"}
+            key={formKey ?? product?.uuid ?? "create"}
             mode={mode}
             formId={FORM_ID}
             categories={categories}

@@ -1,0 +1,12 @@
+.control {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 280px;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.control input {
+  flex: 0 0 auto;
+}

@@ -10,6 +10,7 @@ import {
 import { NAV_ITEMS, getNavItem } from "../config/navigation";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { cn } from "../lib/cn";
+import { DemoFailureControl } from "../features/demo/DemoFailureControl";
 import { Logo } from "./Logo";
 import styles from "./AppLayout.module.css";
 
@@ -125,13 +126,16 @@ export function AppLayout() {
             </p>
           </div>
 
-          <Tooltip content="Ayuda de navegación">
-            <IconButton
-              label="Ayuda de navegación"
-              icon={CircleHelp}
-              onClick={() => setHelpOpen(true)}
-            />
-          </Tooltip>
+          <div className={styles.headerEnd}>
+            <DemoFailureControl />
+            <Tooltip content="Ayuda de navegación">
+              <IconButton
+                label="Ayuda de navegación"
+                icon={CircleHelp}
+                onClick={() => setHelpOpen(true)}
+              />
+            </Tooltip>
+          </div>
         </header>
 
         <main id="contenido" className={styles.content} tabIndex={-1}>

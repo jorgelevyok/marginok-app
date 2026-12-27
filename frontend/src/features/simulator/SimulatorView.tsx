@@ -12,6 +12,9 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { formatMoney, formatPercent } from "../../lib/format";
+import { isProductUpdatePending } from "../products/product-update-lock";
+import { productUpdateLiveMessage } from "../products/product-update-status";
+import { useProductUpdatePhase } from "../products/use-product-update-status";
 import { useToast } from "../notifications/toast-context";
 import {
   useAllProductsQuery,
@@ -158,7 +161,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
       !selectedProduct ||
       !confirmed ||
       !confirmedMatches ||
-      updateMutation.isPending
+      isProductUpdatePending(selectedProduct.uuid)
     ) {
       return;
     }
@@ -175,19 +178,26 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
       patch.target_margin = confirmed.result.target_margin;
     }
 
+    const uuid = selectedProduct.uuid;
+    setApplyOpen(false);
+
     try {
       const updated = await updateMutation.mutateAsync({
-        uuid: selectedProduct.uuid,
+        uuid,
         input: patch,
       });
       setFormValues(valuesForProduct(updated));
       setConfirmed(null);
-      setApplyOpen(false);
       notify("success", "Valores simulados aplicados correctamente.");
     } catch (error) {
+      const detail = getErrorMessage(
+        error,
+        "No se pudieron aplicar los cambios.",
+      );
+      setApplyOpen(true);
       notify(
         "error",
-        `Error al aplicar los cambios. ${getErrorMessage(error, "No se pudieron aplicar los cambios.")}`,
+        `No se pudo actualizar el producto. Se restauraron los valores anteriores. ${detail}`,
       );
     }
   };
@@ -302,6 +312,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
                     <dd>{formatPercent(selectedProduct.current_margin)}</dd>
                   </div>
                 </dl>
+                <SimulatorUpdateStatus product={selectedProduct} />
               </Card>
 
               <Card title="Parámetros de la simulación">
@@ -353,7 +364,10 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
               <div className={styles.actions}>
                 <Button
                   onClick={() => setApplyOpen(true)}
-                  disabled={!confirmedMatches || updateMutation.isPending}
+                  disabled={
+                    !confirmedMatches ||
+                    isProductUpdatePending(selectedProduct.uuid)
+                  }
                 >
                   Aplicar nuevos valores
                 </Button>
@@ -369,9 +383,9 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
           open={applyOpen}
           product={selectedProduct}
           simulation={confirmedView}
-          applying={updateMutation.isPending}
+          applying={isProductUpdatePending(selectedProduct.uuid)}
           onCancel={() => {
-            if (!updateMutation.isPending) {
+            if (!isProductUpdatePending(selectedProduct.uuid)) {
               setApplyOpen(false);
             }
           }}
@@ -381,5 +395,20 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
         />
       ) : null}
     </div>
+  );
+}
+
+function SimulatorUpdateStatus({ product }: { product: Product }) {
+  const phase = useProductUpdatePhase(product.uuid);
+  const message = productUpdateLiveMessage(phase, product.name);
+
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <p className={styles.note} aria-live="polite">
+      {message}
+    </p>
   );
 }

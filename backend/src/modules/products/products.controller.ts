@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -27,6 +28,7 @@ import {
   type SimulateProduct,
   type UpdateProduct,
 } from '@marginok/shared';
+import { DemoFailureInterceptor } from '../../common/demo/demo-failure.interceptor.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import {
   ApiCategoryNotFoundResponse,
@@ -184,10 +186,11 @@ export class ProductsController {
   }
 
   @Patch(':uuid')
+  @UseInterceptors(DemoFailureInterceptor)
   @ApiOperation({
     summary: 'Actualizar un producto',
     description:
-      'Actualiza uno o más campos. Recalcula los indicadores financieros con los valores persistidos. El SKU, si se envía, debe seguir siendo único.',
+      'Actualiza uno o más campos. Recalcula los indicadores financieros con los valores persistidos. El SKU, si se envía, debe seguir siendo único. En desarrollo y testing, si ENABLE_DEMO_FAILURES=true y se envía X-Demo-Failure, la operación espera 1500 ms y responde 500 sin persistir cambios.',
   })
   @ApiOkResponse({
     description: 'Producto actualizado.',

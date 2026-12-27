@@ -7,6 +7,7 @@ import {
   type SimulateProduct,
   type UpdateProduct,
 } from "@marginok/shared";
+import { consumeDemoFailureHeader } from "../features/demo/demo-failure";
 import { requestEmpty, requestJson } from "./http-client";
 
 export async function listProducts(
@@ -62,7 +63,12 @@ export async function createProduct(input: CreateProduct) {
 
 export async function updateProduct(uuid: string, input: UpdateProduct) {
   const response = await requestJson(
-    { method: "PATCH", path: `/products/${uuid}`, body: input },
+    {
+      method: "PATCH",
+      path: `/products/${uuid}`,
+      body: input,
+      headers: consumeDemoFailureHeader(),
+    },
     productItemResponseSchema,
   );
   return response.data;

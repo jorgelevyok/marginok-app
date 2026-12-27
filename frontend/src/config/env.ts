@@ -14,4 +14,5 @@ try {
 
 export const env = {
   apiUrl,
+  enableDemoFailures: import.meta.env.VITE_ENABLE_DEMO_FAILURES === "true",
 } as const;

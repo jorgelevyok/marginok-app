@@ -12,6 +12,7 @@ export interface HttpRequestConfig {
   query?: Record<string, QueryParamValue>;
   body?: unknown;
   signal?: AbortSignal;
+  headers?: Record<string, string>;
 }
 
 export interface HttpResponse {
@@ -40,6 +41,7 @@ async function axiosTransport(
     params: config.query ? buildQueryParams(config.query) : undefined,
     data: config.body,
     signal: config.signal,
+    headers: config.headers,
   });
 
   return {
