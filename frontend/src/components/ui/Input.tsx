@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes } from "react";
+import { forwardRef, useId, type InputHTMLAttributes } from "react";
 import { cn } from "../../lib/cn";
 import { Field } from "./Field";
 import { getFieldDescribedBy } from "./field-utils";
@@ -10,15 +10,10 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
 }
 
-export function Input({
-  id,
-  label,
-  hint,
-  error,
-  required,
-  className,
-  ...props
-}: InputProps) {
+export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
+  { id, label, hint, error, required, className, ...props },
+  ref,
+) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
 
@@ -31,6 +26,7 @@ export function Input({
       required={required}
     >
       <input
+        ref={ref}
         id={inputId}
         className={cn(styles.control, error && styles.invalid, className)}
         required={required}
@@ -40,4 +36,4 @@ export function Input({
       />
     </Field>
   );
-}
+});

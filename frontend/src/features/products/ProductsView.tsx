@@ -1,16 +1,20 @@
 import { useMemo, useState } from "react";
 import { Package, SearchX } from "lucide-react";
-import type { ProductSortBy } from "@marginok/shared";
+import type { CreateProduct, ProductSortBy, UpdateProduct } from "@marginok/shared";
 import type { CatalogState } from "../catalog/useCatalog";
 import {
   Button,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   PageHeader,
   Pagination,
   Skeleton,
 } from "../../components/ui";
-import { PendingActionModal, type PendingProductAction } from "./PendingActionModal";
+import { CatalogMemoryError } from "../catalog/catalog-memory";
+import { useToast } from "../notifications/toast-context";
+import { PendingActionModal } from "./PendingActionModal";
+import { ProductFormModal } from "./ProductFormModal";
 import { ProductTable, type ProductAction } from "./ProductTable";
 import { ProductToolbar } from "./ProductToolbar";
 import {
@@ -24,14 +28,35 @@ import type { Product } from "../../api/contracts";
 interface ProductsViewProps {
   catalog: CatalogState;
   onRetry: () => void;
+  onCreate: (input: CreateProduct) => Promise<Product>;
+  onUpdate: (uuid: string, input: UpdateProduct) => Promise<Product>;
+  onDelete: (uuid: string) => Promise<void>;
 }
 
-export function ProductsView({ catalog, onRetry }: ProductsViewProps) {
+function mutationErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof CatalogMemoryError || error instanceof Error) {
+    return error.message;
+  }
+
+  return fallback;
+}
+
+export function ProductsView({
+  catalog,
+  onRetry,
+  onCreate,
+  onUpdate,
+  onDelete,
+}: ProductsViewProps) {
+  const { notify } = useToast();
   const [query, setQuery] = useState<ProductQuery>(DEFAULT_PRODUCT_QUERY);
-  const [pendingAction, setPendingAction] = useState<PendingProductAction | null>(
-    null,
-  );
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
+  const [simulateOpen, setSimulateOpen] = useState(false);
+  const [simulateProductName, setSimulateProductName] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const result = useMemo(() => {
     if (catalog.status !== "success") {
@@ -56,8 +81,81 @@ export function ProductsView({ catalog, onRetry }: ProductsViewProps) {
   };
 
   const openAction = (action: ProductAction, product: Product) => {
-    setSelectedProduct(product);
-    setPendingAction(action);
+    if (action === "edit") {
+      setEditingProduct(product);
+      return;
+    }
+
+    if (action === "delete") {
+      setDeletingProduct(product);
+      return;
+    }
+
+    setSimulateProductName(product.name);
+    setSimulateOpen(true);
+  };
+
+  const handleCreate = async (input: CreateProduct) => {
+    if (submitting) {
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await onCreate(input);
+      setCreateOpen(false);
+      notify("success", "Producto creado correctamente.");
+    } catch (error) {
+      notify(
+        "error",
+        `Error al crear un producto. ${mutationErrorMessage(error, "No se pudo crear el producto.")}`,
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleUpdate = async (input: UpdateProduct) => {
+    if (!editingProduct || submitting) {
+      return;
+    }
+
+    setSubmitting(true);
+
+    try {
+      await onUpdate(editingProduct.uuid, input);
+      setEditingProduct(null);
+      notify("success", "Producto actualizado correctamente.");
+    } catch (error) {
+      notify(
+        "error",
+        `Error al actualizar un producto. ${mutationErrorMessage(error, "No se pudo actualizar el producto.")}`,
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletingProduct || deleting) {
+      return;
+    }
+
+    setDeleting(true);
+
+    try {
+      await onDelete(deletingProduct.uuid);
+      setDeletingProduct(null);
+      notify("success", "Producto eliminado correctamente.");
+    } catch (error) {
+      notify(
+        "error",
+        `Error al eliminar un producto. ${mutationErrorMessage(error, "No se pudo eliminar el producto.")}`,
+      );
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -66,9 +164,14 @@ export function ProductsView({ catalog, onRetry }: ProductsViewProps) {
         title="Productos"
         description="Administrá costos, precios de venta y márgenes de ganancia."
         actions={
-          <Button onClick={() => setPendingAction("create")}>Nuevo producto</Button>
+          <Button onClick={() => setCreateOpen(true)}>Nuevo producto</Button>
         }
       />
+
+      <p className={styles.sessionNote}>
+        Los cambios de esta pantalla se conservan solo durante esta sesión y
+        todavía no se envían al servidor.
+      </p>
 
       {catalog.status === "loading" ? (
         <div className={styles.skeleton} aria-busy="true" aria-live="polite">
@@ -135,12 +238,56 @@ export function ProductsView({ catalog, onRetry }: ProductsViewProps) {
         </>
       ) : null}
 
+      {catalog.status === "success" ? (
+        <>
+          <ProductFormModal
+            mode="create"
+            open={createOpen}
+            categories={catalog.categories}
+            submitting={submitting}
+            onClose={() => setCreateOpen(false)}
+            onCreate={handleCreate}
+            onUpdate={async () => undefined}
+          />
+          <ProductFormModal
+            mode="edit"
+            open={editingProduct !== null}
+            categories={catalog.categories}
+            product={editingProduct ?? undefined}
+            submitting={submitting}
+            onClose={() => setEditingProduct(null)}
+            onCreate={async () => undefined}
+            onUpdate={handleUpdate}
+          />
+        </>
+      ) : null}
+
+      <ConfirmDialog
+        open={deletingProduct !== null}
+        title="Eliminar producto"
+        description={
+          deletingProduct
+            ? `Se eliminará ${deletingProduct.name}. Esta acción no se puede deshacer.`
+            : "Esta acción no se puede deshacer."
+        }
+        confirmLabel="Eliminar producto"
+        loading={deleting}
+        onCancel={() => {
+          if (!deleting) {
+            setDeletingProduct(null);
+          }
+        }}
+        onConfirm={() => {
+          void handleDelete();
+        }}
+      />
+
       <PendingActionModal
-        action={pendingAction}
-        productName={selectedProduct?.name}
+        action={simulateOpen ? "simulate" : null}
+        productName={simulateProductName}
         onClose={() => {
-          setPendingAction(null);
-          setSelectedProduct(null);
+          setSimulateOpen(false);
+          setSimulateProductName(undefined);
         }}
       />
     </div>

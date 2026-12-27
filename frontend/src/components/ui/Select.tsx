@@ -1,4 +1,4 @@
-import { useId, type SelectHTMLAttributes } from "react";
+import { forwardRef, useId, type SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "../../lib/cn";
 import { Field } from "./Field";
@@ -18,17 +18,20 @@ export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   placeholder?: string;
 }
 
-export function Select({
-  id,
-  label,
-  hint,
-  error,
-  required,
-  options,
-  placeholder,
-  className,
-  ...props
-}: SelectProps) {
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select(
+  {
+    id,
+    label,
+    hint,
+    error,
+    required,
+    options,
+    placeholder,
+    className,
+    ...props
+  },
+  ref,
+) {
   const generatedId = useId();
   const selectId = id ?? generatedId;
 
@@ -42,6 +45,7 @@ export function Select({
     >
       <div className={styles.selectWrap}>
         <select
+          ref={ref}
           id={selectId}
           className={cn(
             styles.control,
@@ -74,4 +78,4 @@ export function Select({
       </div>
     </Field>
   );
-}
+});

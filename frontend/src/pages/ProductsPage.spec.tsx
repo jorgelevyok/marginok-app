@@ -11,10 +11,20 @@ const successCatalog = {
   categories: CATEGORY_FIXTURES,
 };
 
+const mutationProps = {
+  onCreate: async () => PRODUCT_FIXTURES[0],
+  onUpdate: async () => PRODUCT_FIXTURES[0],
+  onDelete: async () => undefined,
+};
+
 describe("ProductsView", () => {
   it("renders products with financial values and margin states", () => {
     renderWithRouter(
-      <ProductsView catalog={successCatalog} onRetry={() => undefined} />,
+      <ProductsView
+        catalog={successCatalog}
+        onRetry={() => undefined}
+        {...mutationProps}
+      />,
     );
 
     expect(
@@ -28,7 +38,11 @@ describe("ProductsView", () => {
   it("searches by name and SKU", async () => {
     const user = userEvent.setup();
     renderWithRouter(
-      <ProductsView catalog={successCatalog} onRetry={() => undefined} />,
+      <ProductsView
+        catalog={successCatalog}
+        onRetry={() => undefined}
+        {...mutationProps}
+      />,
     );
 
     await user.type(screen.getByLabelText("Buscar"), "Playadito");
@@ -48,7 +62,11 @@ describe("ProductsView", () => {
   it("filters by category and margin status", async () => {
     const user = userEvent.setup();
     renderWithRouter(
-      <ProductsView catalog={successCatalog} onRetry={() => undefined} />,
+      <ProductsView
+        catalog={successCatalog}
+        onRetry={() => undefined}
+        {...mutationProps}
+      />,
     );
 
     await user.selectOptions(screen.getByLabelText("Categoría"), "Lácteos");
@@ -70,7 +88,11 @@ describe("ProductsView", () => {
   it("sorts products and paginates the list", async () => {
     const user = userEvent.setup();
     renderWithRouter(
-      <ProductsView catalog={successCatalog} onRetry={() => undefined} />,
+      <ProductsView
+        catalog={successCatalog}
+        onRetry={() => undefined}
+        {...mutationProps}
+      />,
     );
 
     await user.selectOptions(screen.getByLabelText("Ordenar por"), "cost");
@@ -89,6 +111,7 @@ describe("ProductsView", () => {
       <ProductsView
         catalog={{ status: "success", products: [], categories: CATEGORY_FIXTURES }}
         onRetry={() => undefined}
+        {...mutationProps}
       />,
     );
 
@@ -98,7 +121,11 @@ describe("ProductsView", () => {
   it("shows a no-result state when the search matches nothing", async () => {
     const user = userEvent.setup();
     renderWithRouter(
-      <ProductsView catalog={successCatalog} onRetry={() => undefined} />,
+      <ProductsView
+        catalog={successCatalog}
+        onRetry={() => undefined}
+        {...mutationProps}
+      />,
     );
     await user.type(screen.getByLabelText("Buscar"), "producto-inexistente");
     expect(

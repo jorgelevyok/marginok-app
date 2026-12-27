@@ -1,0 +1,105 @@
+import { useState } from "react";
+import type { CreateProduct, UpdateProduct } from "@marginok/shared";
+import type { Category, Product } from "../../api/contracts";
+import { Button, ConfirmDialog, Modal } from "../../components/ui";
+import { ProductForm } from "./ProductForm";
+
+const FORM_ID = "product-form";
+
+interface ProductFormModalProps {
+  mode: "create" | "edit";
+  open: boolean;
+  categories: readonly Category[];
+  product?: Product;
+  submitting: boolean;
+  onClose: () => void;
+  onCreate: (input: CreateProduct) => Promise<void>;
+  onUpdate: (input: UpdateProduct) => Promise<void>;
+}
+
+export function ProductFormModal({
+  mode,
+  open,
+  categories,
+  product,
+  submitting,
+  onClose,
+  onCreate,
+  onUpdate,
+}: ProductFormModalProps) {
+  const [dirty, setDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) {
+      setDirty(false);
+      setConfirmDiscard(false);
+    }
+  }
+
+  const requestClose = () => {
+    if (submitting) {
+      return;
+    }
+
+    if (dirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+
+    onClose();
+  };
+
+  return (
+    <>
+      <Modal
+        open={open}
+        size="lg"
+        title={mode === "create" ? "Nuevo producto" : "Editar producto"}
+        onClose={requestClose}
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={requestClose}
+              disabled={submitting}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" form={FORM_ID} loading={submitting}>
+              {mode === "create" ? "Crear producto" : "Guardar cambios"}
+            </Button>
+          </>
+        }
+      >
+        {open ? (
+          <ProductForm
+            key={product?.uuid ?? "create"}
+            mode={mode}
+            formId={FORM_ID}
+            categories={categories}
+            product={product}
+            submitting={submitting}
+            onCreate={onCreate}
+            onUpdate={onUpdate}
+            onDirtyChange={setDirty}
+          />
+        ) : null}
+      </Modal>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Cambios sin guardar"
+        description="Hay modificaciones pendientes. Si cerrás el formulario, se perderán."
+        confirmLabel="Descartar cambios"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          setDirty(false);
+          onClose();
+        }}
+      />
+    </>
+  );
+}
