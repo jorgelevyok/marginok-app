@@ -5,10 +5,11 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  LoadingState,
   PageHeader,
   Skeleton,
 } from "../../components/ui";
-import { getErrorMessage } from "../../api/http-error";
+import { getErrorMessage, isAbortError } from "../../api/http-error";
 import { formatMoney, formatPercent } from "../../lib/format";
 import { MARGIN_STATUS_LABELS } from "../../lib/margin-status";
 import { MarginBadge } from "../products/MarginBadge";
@@ -19,19 +20,24 @@ import styles from "./DashboardView.module.css";
 export function DashboardView() {
   const dashboardQuery = useDashboardQuery();
 
-  if (dashboardQuery.isPending) {
+  if (
+    dashboardQuery.isPending ||
+    (dashboardQuery.isError && isAbortError(dashboardQuery.error))
+  ) {
     return (
       <div className={styles.page}>
         <PageHeader
           title="Resumen"
           description="Vista general de productos, márgenes y precios del comercio."
         />
-        <div className={styles.metrics} aria-busy="true">
-          <Skeleton height="88px" />
-          <Skeleton height="88px" />
-          <Skeleton height="88px" />
-          <Skeleton height="88px" />
-        </div>
+        <LoadingState label="Cargando resumen">
+          <div className={styles.metrics}>
+            <Skeleton height="88px" />
+            <Skeleton height="88px" />
+            <Skeleton height="88px" />
+            <Skeleton height="88px" />
+          </div>
+        </LoadingState>
       </div>
     );
   }
@@ -87,19 +93,22 @@ export function DashboardView() {
       </p>
 
       {dashboardQuery.isFetching ? (
-        <p className={styles.note} aria-live="polite">
-          Actualizando indicadores...
-        </p>
+        <p className={styles.note}>Actualizando indicadores...</p>
       ) : null}
 
       {summary.total_products === 0 ? (
         <EmptyState
           icon={LayoutDashboard}
           title="Todavía no hay productos para resumir"
-          description="Cuando existan productos, vas a ver acá los indicadores del comercio."
+          description="El comercio todavía no tiene productos. Los indicadores van a aparecer cuando exista información suficiente."
+          action={
+            <Link to="/products" className={styles.productsLink}>
+              Ir a productos
+            </Link>
+          }
         />
       ) : (
-        <>
+        <div aria-busy={dashboardQuery.isFetching || undefined}>
           <section className={styles.metrics} aria-label="Indicadores principales">
             <article className={styles.metric}>
               <h2>Total de productos</h2>
@@ -196,7 +205,7 @@ export function DashboardView() {
               </ul>
             )}
           </Card>
-        </>
+        </div>
       )}
     </div>
   );

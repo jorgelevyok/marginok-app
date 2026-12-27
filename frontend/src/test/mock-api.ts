@@ -39,6 +39,8 @@ type PatchHold = {
 };
 
 let patchHold: PatchHold | null = null;
+let detailHold: PatchHold | null = null;
+let dashboardHold: PatchHold | null = null;
 let patchFailure: {
   status: number | null;
   message: string;
@@ -251,6 +253,12 @@ async function mockTransport(config: HttpRequestConfig): Promise<HttpResponse> {
   }
 
   if (config.method === "GET" && config.path === "/dashboard/summary") {
+    if (dashboardHold) {
+      const hold = dashboardHold;
+      dashboardHold = null;
+      await hold.promise;
+    }
+
     return json(200, { data: buildDashboardSummary(catalog.products) });
   }
 
@@ -283,6 +291,12 @@ async function mockTransport(config: HttpRequestConfig): Promise<HttpResponse> {
     const uuid = productMatch[1] ?? "";
 
     if (config.method === "GET") {
+      if (detailHold) {
+        const hold = detailHold;
+        detailHold = null;
+        await hold.promise;
+      }
+
       return json(200, { data: findProduct(uuid) });
     }
 
@@ -381,6 +395,41 @@ export function installCreateFailure(status: number, message: string): void {
 
     return previous(config);
   });
+}
+
+function createHold(): {
+  hold: PatchHold;
+  release: () => void;
+} {
+  let resolveHold: () => void = () => undefined;
+  let rejectHold: (error: unknown) => void = () => undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    resolveHold = resolve;
+    rejectHold = reject;
+  });
+
+  return {
+    hold: {
+      promise,
+      resolve: resolveHold,
+      reject: rejectHold,
+    },
+    release: () => {
+      resolveHold();
+    },
+  };
+}
+
+export function holdNextProductDetail(): { release: () => void } {
+  const created = createHold();
+  detailHold = created.hold;
+  return { release: created.release };
+}
+
+export function holdNextDashboard(): { release: () => void } {
+  const created = createHold();
+  dashboardHold = created.hold;
+  return { release: created.release };
 }
 
 export function holdNextPatch(): {
@@ -516,6 +565,8 @@ export function getAbortedProductListSearches(): string[] {
 export function resetMockApi(): void {
   catalog = createCatalog();
   patchHold = null;
+  detailHold = null;
+  dashboardHold = null;
   patchFailure = null;
   patchResponseOverride = null;
   listHolds.splice(0, listHolds.length);

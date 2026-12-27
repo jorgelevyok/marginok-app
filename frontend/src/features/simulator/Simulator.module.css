@@ -10,6 +10,18 @@
   font-size: var(--text-sm);
 }
 
+.productsLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-md);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-brand-700);
+  color: var(--color-text-inverse);
+  font-weight: 600;
+  text-decoration: none;
+}
+
 .skeleton,
 .selector,
 .form,

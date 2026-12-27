@@ -28,10 +28,18 @@ export function ConfirmDialog({
     <Modal
       open={open}
       title={title}
-      onClose={loading ? () => undefined : onCancel}
+      description={description}
+      closeBlocked={loading}
+      initialFocus="cancel"
+      onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel} disabled={loading}>
+          <Button
+            variant="secondary"
+            onClick={onCancel}
+            disabled={loading}
+            data-initial-focus=""
+          >
             {cancelLabel}
           </Button>
           <Button
@@ -44,8 +52,6 @@ export function ConfirmDialog({
           </Button>
         </>
       }
-    >
-      <p>{description}</p>
-    </Modal>
+    />
   );
 }

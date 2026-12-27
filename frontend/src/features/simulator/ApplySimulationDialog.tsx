@@ -33,10 +33,17 @@ export function ApplySimulationDialog({
     <Modal
       open={open}
       title="Aplicar nuevos valores"
-      onClose={applying ? () => undefined : onCancel}
+      closeBlocked={applying}
+      initialFocus="cancel"
+      onClose={onCancel}
       footer={
         <>
-          <Button variant="secondary" onClick={onCancel} disabled={applying}>
+          <Button
+            variant="secondary"
+            onClick={onCancel}
+            disabled={applying}
+            data-initial-focus=""
+          >
             Cancelar
           </Button>
           <Button

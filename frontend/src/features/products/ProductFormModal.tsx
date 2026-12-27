@@ -1,7 +1,13 @@
 import { useState } from "react";
 import type { CreateProduct, UpdateProduct } from "@marginok/shared";
 import type { Category, Product } from "../../api/contracts";
-import { Button, ConfirmDialog, Modal } from "../../components/ui";
+import {
+  Button,
+  ConfirmDialog,
+  LoadingState,
+  Modal,
+  Skeleton,
+} from "../../components/ui";
 import { ProductForm } from "./ProductForm";
 
 const FORM_ID = "product-form";
@@ -43,6 +49,7 @@ export function ProductFormModal({
     }
   }
 
+  const loadingProduct = mode === "edit" && product === undefined;
   const requestClose = () => {
     if (submitting) {
       return;
@@ -62,6 +69,7 @@ export function ProductFormModal({
         open={open}
         size="lg"
         title={mode === "create" ? "Nuevo producto" : "Editar producto"}
+        closeBlocked={submitting}
         onClose={requestClose}
         footer={
           <>
@@ -72,13 +80,23 @@ export function ProductFormModal({
             >
               Cancelar
             </Button>
-            <Button type="submit" form={FORM_ID} loading={submitting}>
+            <Button
+              type="submit"
+              form={FORM_ID}
+              loading={submitting}
+              disabled={loadingProduct}
+            >
               {mode === "create" ? "Crear producto" : "Guardar cambios"}
             </Button>
           </>
         }
       >
-        {open ? (
+        {open && loadingProduct ? (
+          <LoadingState label="Cargando producto">
+            <Skeleton height="240px" />
+          </LoadingState>
+        ) : null}
+        {open && !loadingProduct ? (
           <ProductForm
             key={formKey ?? product?.uuid ?? "create"}
             mode={mode}

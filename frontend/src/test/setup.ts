@@ -7,6 +7,7 @@ import { resetProductUpdateStatus } from "../features/products/product-update-st
 import { installMockApi, resetMockApi } from "./mock-api";
 
 beforeEach(() => {
+  document.documentElement.lang = "es-AR";
   installMockApi();
 });
 

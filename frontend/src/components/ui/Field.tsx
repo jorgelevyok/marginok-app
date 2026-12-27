@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { InlineError } from "./InlineError";
 import styles from "./Field.module.css";
 
 interface FieldProps {
@@ -23,25 +24,23 @@ export function Field({
 
   return (
     <div className={styles.field}>
-      <label className={styles.label} htmlFor={id}>
-        {label}
+      <div className={styles.labelRow}>
+        <label className={styles.label} htmlFor={id}>
+          {label}
+        </label>
         {required ? (
           <span className={styles.required} aria-hidden="true">
             *
           </span>
         ) : null}
-      </label>
+      </div>
       {children}
       {hint && !error ? (
         <p id={hintId} className={styles.hint}>
           {hint}
         </p>
       ) : null}
-      {error ? (
-        <p id={errorId} className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+      {error && errorId ? <InlineError id={errorId} message={error} /> : null}
     </div>
   );
 }

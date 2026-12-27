@@ -12,6 +12,7 @@ body,
 
 html {
   color-scheme: light;
+  scroll-padding-top: calc(var(--header-height) + var(--space-4));
 }
 
 body {
@@ -58,6 +59,12 @@ p {
 :focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
+  scroll-margin-top: calc(var(--header-height) + var(--space-4));
+}
+
+::placeholder {
+  color: var(--color-text-subtle);
+  opacity: 1;
 }
 
 .visually-hidden {

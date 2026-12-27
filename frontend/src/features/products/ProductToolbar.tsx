@@ -111,7 +111,7 @@ export function ProductToolbar({
       </div>
 
       <div className={styles.meta}>
-        <p className={styles.count} aria-live="polite">
+        <p className={styles.count} aria-live="polite" aria-atomic="true">
           {resultCount === 1 ? "1 producto" : `${resultCount} productos`}
         </p>
         <Button variant="secondary" onClick={onClear} disabled={!hasFilters}>

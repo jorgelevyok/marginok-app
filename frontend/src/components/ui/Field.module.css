@@ -4,6 +4,12 @@
   gap: var(--space-1);
 }
 
+.labelRow {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
 .label {
   font-size: var(--text-sm);
   font-weight: 600;

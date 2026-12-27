@@ -22,6 +22,7 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const navId = useId();
   const currentItem = getNavItem(location.pathname);
   const isMobileNavOpen = !isDesktop && mobileOpen;
@@ -37,10 +38,40 @@ export function AppLayout() {
       return;
     }
 
+    const sidebar = sidebarRef.current;
+    sidebar?.querySelector<HTMLElement>("a, button")?.focus();
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMobileOpen(false);
         menuButtonRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== "Tab" || !sidebar) {
+        return;
+      }
+
+      const focusable = Array.from(
+        sidebar.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"),
+      );
+      if (focusable.length === 0) {
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+        return;
+      }
+
+      if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
@@ -74,6 +105,7 @@ export function AppLayout() {
       ) : null}
 
       <aside
+        ref={sidebarRef}
         id={navId}
         className={cn(styles.sidebar, isMobileNavOpen && styles.sidebarOpen)}
         inert={!isDesktop && !isMobileNavOpen ? true : undefined}

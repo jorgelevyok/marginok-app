@@ -201,3 +201,78 @@ npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx
 Esa prueba inicia la búsqueda A, deja su respuesta pendiente, inicia B, resuelve B, comprueba la tabla y los metadatos de B, resuelve A más tarde y verifica que A no pisa a B. El transporte simulado ignora `AbortSignal`. El archivo está en `frontend/src/pages/stale-search-responses.spec.tsx`.
 
 Las pruebas de sincronización con la URL están en `frontend/src/pages/product-url-sync.spec.tsx`. Las de integración de las demoras están en `backend/test/demo-search-delay.e2e-spec.ts`.
+
+## Accesibilidad y estados de interfaz
+
+Esta sección describe la estrategia de accesibilidad y de estados de la interfaz. No es una certificación WCAG ni un sello de conformidad.
+
+### Estrategia
+
+La referencia técnica es WCAG 2.2 nivel AA. Se priorizan elementos HTML nativos, nombres accesibles, foco visible y mensajes en español. La identidad visual de MargenOK se mantiene. El documento usa `lang="es-AR"` y el título cambia según la pantalla.
+
+### Navegación mediante teclado
+
+- El enlace **Saltar al contenido** aparece al recibir foco y lleva a `#contenido`.
+- Tab y Shift+Tab recorren los controles en el orden visual.
+- Enter y Space activan botones. Escape cierra menús, modales y diálogos cuando la operación no está en curso.
+- Los encabezados de la tabla se ordenan con botones. La paginación indica la página actual con `aria-current`.
+- No se usan `tabindex` positivos.
+
+### Gestión de foco
+
+Los modales usan `dialog` nativo, atrapan el foco, cierran con Escape y restauran el foco al control que los abrió. En los diálogos de confirmación el foco inicial está en **Cancelar**. Durante un guardado o una eliminación en curso no se permite cerrar el diálogo. El menú móvil también atrapa el foco y lo devuelve al botón de menú.
+
+El encabezado fijo reserva espacio con `scroll-padding` para no tapar el control enfocado.
+
+### Estados de carga, error y vacío
+
+La carga inicial usa skeletons con `aria-busy` y un nombre accesible. Una actualización en segundo plano no reemplaza toda la pantalla: la tabla o los indicadores siguen visibles y se indica que hay una consulta en curso.
+
+Los errores de conexión, HTTP y validación se muestran en español. Los mensajes de Zod compartidos se conservan. Hay **Reintentar** en las lecturas. Las escrituras no se reintentan solas. Las solicitudes canceladas y las respuestas antiguas no se presentan como error.
+
+Los estados vacíos distinguen:
+
+- el comercio todavía no tiene productos;
+- una búsqueda no encontró resultados;
+- los filtros no encontraron resultados;
+- no hay categorías;
+- el simulador no tiene productos;
+- no hay un producto seleccionado;
+- el resumen no tiene información suficiente.
+
+Una falla de red no se muestra como listado vacío. Las métricas indefinidas se muestran como **Indefinido** o **—**, no como cero.
+
+### Notificaciones
+
+Los éxitos usan `role="status"` y los errores `role="alert"`. El texto incluye **Éxito** o **Error**, además del color. El aviso de éxito aparece solo después de la confirmación del servidor. Cada notificación se puede cerrar y permanece el tiempo suficiente para leerla.
+
+### Movimiento reducido
+
+Si el sistema pide `prefers-reduced-motion`, las animaciones y transiciones no esenciales se reducen, incluidos skeletons y el spinner.
+
+### Pruebas automatizadas
+
+```bash
+npm run test -w frontend -- src/pages/accessibility.spec.tsx
+npm run test -w frontend -- src/pages/ui-states.spec.tsx
+```
+
+Las pruebas de accesibilidad usan axe-core con Vitest y React Testing Library. También verifican teclado, foco, Escape, etiquetas, validación, notificaciones, ordenamiento y paginación. axe-core no reemplaza una revisión manual.
+
+En jsdom, la regla de contraste de axe puede quedar incompleta porque el entorno no calcula todos los estilos. El contraste de los tokens se revisó aparte: el texto cumple 4.5:1 y los bordes de controles se oscurecieron para acercarse a 3:1.
+
+### Revisión manual
+
+1. Recorrer Resumen, Productos y Simulador solo con teclado.
+2. Abrir crear, editar, eliminar y aplicar simulación. Comprobar foco inicial, Escape y retorno del foco.
+3. Probar estados vacíos, búsqueda sin resultados, filtros sin resultados y Reintentar tras un error de red.
+4. Revisar 1440, 1024, 768, 390 y 320 px, y el zoom al 200 %.
+5. Activar movimiento reducido en el sistema y confirmar que skeletons y spinner no distraen.
+
+### Limitaciones conocidas
+
+- No hay certificación de accesibilidad.
+- axe-core en jsdom no sustituye una auditoría con lector de pantalla ni una medición de contraste en el navegador.
+- La tabla de productos usa desplazamiento horizontal en pantallas angostas; ese desplazamiento es una excepción de contenido bidimensional.
+- El Error Boundary cubre fallos de renderizado. No reemplaza el manejo de errores HTTP ni de mutaciones.
+- Todavía no hay una suite E2E con Playwright.

@@ -8,7 +8,7 @@ interface SpinnerProps {
 
 export function Spinner({ size = "md", label = "Cargando" }: SpinnerProps) {
   return (
-    <span className={cn(styles.spinner, styles[size])} role="status">
+    <span className={cn(styles.spinner, styles[size])} aria-hidden="true">
       <span className="visually-hidden">{label}</span>
     </span>
   );

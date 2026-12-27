@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Calculator } from "lucide-react";
 import type { SimulateProduct, UpdateProduct } from "@marginok/shared";
 import type { Product, ProductSimulation } from "../../api/contracts";
-import { getErrorMessage } from "../../api/http-error";
+import { getErrorMessage, isAbortError } from "../../api/http-error";
 import {
   Button,
   Card,
   EmptyState,
   ErrorState,
+  LoadingState,
   PageHeader,
   Skeleton,
 } from "../../components/ui";
@@ -77,6 +79,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
   const [hydratedUuid, setHydratedUuid] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<ConfirmedSimulation | null>(null);
   const [simulationError, setSimulationError] = useState<string | null>(null);
+  const [simulationAttempted, setSimulationAttempted] = useState(false);
   const [applyOpen, setApplyOpen] = useState(false);
 
   const products = productsQuery.data ?? [];
@@ -87,6 +90,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
     setFormValues(valuesForProduct(selectedProduct));
     setConfirmed(null);
     setSimulationError(null);
+    setSimulationAttempted(false);
   }
 
   const parsed = parseSimulationValues(formValues);
@@ -122,16 +126,29 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
     setHydratedUuid(uuid);
     setConfirmed(null);
     setSimulationError(null);
+    setSimulationAttempted(false);
   };
 
   const resetParameters = () => {
     setFormValues(valuesForProduct(selectedProduct));
     setConfirmed(null);
     setSimulationError(null);
+    setSimulationAttempted(false);
   };
 
   const handleConfirmSimulation = async () => {
-    if (!selectedProduct || !parsed.success || simulateMutation.isPending) {
+    if (!selectedProduct || simulateMutation.isPending) {
+      return;
+    }
+
+    if (!parsed.success) {
+      setSimulationAttempted(true);
+      const firstIssue = parsed.error.issues[0]?.path[0];
+      const fieldId =
+        firstIssue === "target_margin"
+          ? "simulation-target-margin"
+          : "simulation-inflation";
+      document.getElementById(fieldId)?.focus();
       return;
     }
 
@@ -218,19 +235,17 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
         apliques los nuevos valores.
       </p>
 
-      {productsQuery.isPending ? (
-        <div
-          className={styles.skeleton}
-          aria-busy="true"
-          aria-live="polite"
-          aria-label="Cargando simulador"
-        >
-          <Skeleton height="36px" />
-          <Skeleton height="220px" />
-        </div>
+      {productsQuery.isPending ||
+      (productsQuery.isError && isAbortError(productsQuery.error)) ? (
+        <LoadingState label="Cargando simulador">
+          <div className={styles.skeleton}>
+            <Skeleton height="36px" />
+            <Skeleton height="220px" />
+          </div>
+        </LoadingState>
       ) : null}
 
-      {productsQuery.isError ? (
+      {productsQuery.isError && !isAbortError(productsQuery.error) ? (
         <ErrorState
           title="No se pudo cargar el simulador"
           description={getErrorMessage(
@@ -254,6 +269,11 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
           icon={Calculator}
           title="No hay productos para simular"
           description="Cuando existan productos, vas a poder estimar el impacto de un aumento de costo."
+          action={
+            <Link to="/products" className={styles.productsLink}>
+              Ir a productos
+            </Link>
+          }
         />
       ) : null}
 
@@ -274,6 +294,16 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
               icon={Calculator}
               title="Ningún producto seleccionado"
               description="Elegí un producto para ver su situación actual y simular un aumento de costo."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    document.getElementById("simulator-product")?.focus();
+                  }}
+                >
+                  Seleccionar producto
+                </Button>
+              }
             />
           ) : (
             <>
@@ -318,6 +348,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
               <Card title="Parámetros de la simulación">
                 <SimulationForm
                   values={formValues}
+                  showErrors={simulationAttempted}
                   onChange={(values) => {
                     setFormValues(values);
                     setSimulationError(null);
@@ -329,7 +360,7 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
                     onClick={() => {
                       void handleConfirmSimulation();
                     }}
-                    disabled={!parsed.success || simulateMutation.isPending}
+                    disabled={simulateMutation.isPending}
                     loading={simulateMutation.isPending}
                   >
                     Confirmar simulación

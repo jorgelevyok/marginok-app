@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Package, SearchX } from "lucide-react";
+import { Package } from "lucide-react";
 import type { CreateProduct, ProductSortBy, UpdateProduct } from "@marginok/shared";
 import {
   Button,
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  LoadingState,
+  NoResultsState,
   PageHeader,
   Pagination,
   Skeleton,
@@ -223,6 +225,10 @@ export function ProductsView() {
     filtersAreActive &&
     !productsQuery.isPlaceholderData &&
     !search.isPending;
+  const searchIsActive =
+    (search.isPending ? search.draft : query.search).trim().length > 0;
+  const categoriesAreEmpty =
+    categoriesQuery.data !== undefined && categoriesQuery.data.length === 0;
   const isUpdatingResults =
     productsQuery.isFetching || productsQuery.isPlaceholderData;
   const toolbarQuery = { ...query, search: search.draft };
@@ -240,16 +246,16 @@ export function ProductsView() {
       <DemoSearchDelayHint />
 
       {search.isPending ? (
-        <p className={styles.sessionNote} aria-live="polite">
-          Búsqueda pendiente...
-        </p>
+        <p className={styles.sessionNote}>Búsqueda pendiente...</p>
       ) : null}
 
       {isInitialLoading ? (
-        <div className={styles.skeleton} aria-busy="true" aria-live="polite">
-          <Skeleton height="36px" />
-          <Skeleton height="280px" />
-        </div>
+        <LoadingState label="Cargando productos">
+          <div className={styles.skeleton}>
+            <Skeleton height="36px" />
+            <Skeleton height="280px" />
+          </div>
+        </LoadingState>
       ) : null}
 
       {loadError && !result ? (
@@ -277,17 +283,23 @@ export function ProductsView() {
       {result && categoriesQuery.data && !loadError ? (
         <>
           {productsQuery.isPlaceholderData ? (
-            <p className={styles.sessionNote} aria-live="polite">
+            <p className={styles.sessionNote} role="status">
               Actualizando resultados. Los valores visibles corresponden a la
               consulta anterior.
             </p>
           ) : productsQuery.isFetching ? (
-            <p className={styles.sessionNote} aria-live="polite">
-              Actualizando productos...
-            </p>
+            <p className={styles.sessionNote}>Actualizando productos...</p>
           ) : null}
 
           <ProductUpdateLiveRegion product={statusProduct} />
+
+          {categoriesAreEmpty ? (
+            <EmptyState
+              icon={Package}
+              title="No hay categorías disponibles"
+              description="Sin categorías no se pueden crear ni clasificar productos."
+            />
+          ) : null}
 
           <ProductToolbar
             query={toolbarQuery}
@@ -303,14 +315,26 @@ export function ProductsView() {
               icon={Package}
               title="Todavía no hay productos"
               description="Cuando existan productos, van a aparecer en esta tabla."
+              action={
+                <Button onClick={() => setCreateOpen(true)}>
+                  Crear primer producto
+                </Button>
+              }
             />
           ) : null}
 
           {searchHasNoResults ? (
-            <EmptyState
-              icon={SearchX}
-              title="No hay resultados para esa búsqueda"
-              description="Probá con otro nombre, SKU o filtro."
+            <NoResultsState
+              title={
+                searchIsActive
+                  ? "No hay resultados para esa búsqueda"
+                  : "No hay productos con esos filtros"
+              }
+              description={
+                searchIsActive
+                  ? "Probá con otro nombre o SKU."
+                  : "Probá con otra categoría o estado del margen."
+              }
               action={
                 <Button variant="secondary" onClick={clearFilters}>
                   Limpiar filtros
@@ -363,13 +387,12 @@ export function ProductsView() {
           />
           <ProductFormModal
             mode="edit"
-            open={editingUuid !== null && editingQuery.data !== undefined}
+            open={editingUuid !== null && !editingQuery.isError}
             categories={categories}
             product={retryProduct ?? editingQuery.data}
             formKey={`${editingUuid ?? "edit"}-${retryFormKey}`}
             submitting={
-              (editingUuid !== null && isProductUpdatePending(editingUuid)) ||
-              editingQuery.isPending
+              editingUuid !== null && isProductUpdatePending(editingUuid)
             }
             serverError={editError}
             onClose={() => {
@@ -383,7 +406,9 @@ export function ProductsView() {
         </>
       ) : null}
 
-      {editingUuid !== null && editingQuery.isError ? (
+      {editingUuid !== null &&
+      editingQuery.isError &&
+      !isAbortError(editingQuery.error) ? (
         <ErrorState
           title="No se pudo cargar el producto"
           description={getErrorMessage(

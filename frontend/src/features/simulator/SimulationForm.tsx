@@ -10,6 +10,7 @@ const QUICK_PERCENTAGES = ["5", "10", "15", "20", "30"] as const;
 
 interface SimulationFormProps {
   values: SimulationFormValues;
+  showErrors?: boolean;
   onChange: (values: SimulationFormValues) => void;
   onReset: () => void;
 }
@@ -39,11 +40,12 @@ function fieldMessage(
 
 export function SimulationForm({
   values,
+  showErrors = false,
   onChange,
   onReset,
 }: SimulationFormProps) {
   const inflationError =
-    values.inflation_percentage === ""
+    values.inflation_percentage === "" && !showErrors
       ? undefined
       : fieldMessage(
           (value) => inflationPercentageSchema.safeParse(value),
@@ -68,9 +70,11 @@ export function SimulationForm({
     <form className={styles.form} noValidate onSubmit={(event) => event.preventDefault()}>
       <div className={styles.fieldBlock}>
         <Input
+          id="simulation-inflation"
           label="Porcentaje estimado de aumento del costo"
           inputMode="decimal"
           autoComplete="off"
+          required
           value={values.inflation_percentage}
           error={inflationError}
           hint="Ingresá el aumento estimado. No es una predicción oficial de inflación."
@@ -110,9 +114,11 @@ export function SimulationForm({
 
       <div className={styles.fieldBlock}>
         <Input
+          id="simulation-target-margin"
           label="Margen de ganancia deseado"
           inputMode="decimal"
           autoComplete="off"
+          required
           value={values.target_margin}
           error={marginError}
           hint="Mayor o igual a 0 y menor a 100."

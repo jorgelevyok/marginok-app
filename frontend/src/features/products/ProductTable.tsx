@@ -61,7 +61,12 @@ export function ProductTable({
   onAction,
 }: ProductTableProps) {
   return (
-    <div className={styles.scroller}>
+    <div
+      className={styles.scroller}
+      tabIndex={0}
+      role="region"
+      aria-label="Tabla de productos, desplazamiento horizontal"
+    >
       <table className={styles.table}>
         <caption className="visually-hidden">Listado de productos</caption>
         <thead>
@@ -78,6 +83,7 @@ export function ProductTable({
                     type="button"
                     className={styles.sortButton}
                     onClick={() => onSort(column.key as ProductSortBy)}
+                    aria-label={`Ordenar por ${column.label}`}
                   >
                     {column.label}
                     {column.key === sortBy

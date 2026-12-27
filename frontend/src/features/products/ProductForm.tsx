@@ -187,6 +187,7 @@ export function ProductForm({
           label="Nombre del producto"
           autoComplete="off"
           disabled={submitting}
+          required={mode === "create"}
           error={fieldError(errors, "name")}
           {...register("name")}
         />
@@ -194,12 +195,14 @@ export function ProductForm({
           label="SKU"
           autoComplete="off"
           disabled={submitting}
+          required={mode === "create"}
           error={fieldError(errors, "sku")}
           {...register("sku")}
         />
         <Select
           label="Categoría"
           disabled={submitting}
+          required={mode === "create"}
           placeholder="Seleccioná una categoría"
           error={fieldError(errors, "category_uuid")}
           options={categories.map((category) => ({
@@ -213,6 +216,7 @@ export function ProductForm({
           inputMode="decimal"
           autoComplete="off"
           disabled={submitting}
+          required={mode === "create"}
           error={fieldError(errors, "cost")}
           {...register("cost")}
         />
@@ -221,6 +225,7 @@ export function ProductForm({
           inputMode="decimal"
           autoComplete="off"
           disabled={submitting}
+          required={mode === "create"}
           error={fieldError(errors, "sale_price")}
           {...register("sale_price")}
         />
@@ -229,6 +234,7 @@ export function ProductForm({
           inputMode="decimal"
           autoComplete="off"
           disabled={submitting}
+          required={mode === "create"}
           hint="Mayor o igual a 0 y menor a 100."
           error={fieldError(errors, "target_margin")}
           {...register("target_margin")}

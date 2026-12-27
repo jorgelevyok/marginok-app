@@ -38,6 +38,7 @@ export function ProductSelector({
         autoComplete="off"
       />
       <Select
+        id="simulator-product"
         label="Producto"
         value={selectedUuid}
         placeholder="Seleccioná un producto"
