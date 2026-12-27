@@ -11,6 +11,7 @@ export { Input } from "./Input";
 export type { InputProps } from "./Input";
 export { Modal } from "./Modal";
 export { PageHeader } from "./PageHeader";
+export { Pagination } from "./Pagination";
 export { Select } from "./Select";
 export type { SelectOption, SelectProps } from "./Select";
 export { Skeleton } from "./Skeleton";
