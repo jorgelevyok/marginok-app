@@ -29,6 +29,7 @@ import {
   type UpdateProduct,
 } from '@marginok/shared';
 import { DemoFailureInterceptor } from '../../common/demo/demo-failure.interceptor.js';
+import { DemoSearchDelayInterceptor } from '../../common/demo/demo-search-delay.interceptor.js';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe.js';
 import {
   ApiCategoryNotFoundResponse,
@@ -74,10 +75,11 @@ export class ProductsController {
   constructor(private readonly productsService: ProductsService) {}
 
   @Get()
+  @UseInterceptors(DemoSearchDelayInterceptor)
   @ApiOperation({
     summary: 'Listar productos',
     description:
-      'Devuelve productos paginados con indicadores financieros calculados. Permite buscar por nombre o SKU, filtrar por categoría y estado del margen, y ordenar de forma ascendente o descendente.',
+      'Devuelve productos paginados con indicadores financieros calculados. Permite buscar por nombre o SKU, filtrar por categoría y estado del margen, y ordenar de forma ascendente o descendente. En desarrollo y testing, si ENABLE_DEMO_SEARCH_DELAYS=true, las búsquedas yerba, aceite y azúcar se demoran 2500 ms, 1500 ms y 300 ms.',
   })
   @ApiOkResponse({
     description: 'Listado paginado de productos.',

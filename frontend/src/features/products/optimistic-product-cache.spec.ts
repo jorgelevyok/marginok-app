@@ -36,7 +36,12 @@ describe("optimistic product cache", () => {
 
   it("does not insert a product into a list page that does not already contain it", () => {
     const queryClient = new QueryClient();
-    const otherPageKey = queryKeys.productList({ page: 2, limit: 10 });
+    const otherPageKey = queryKeys.productList({
+      sort_by: "name",
+      sort_order: "asc",
+      page: 2,
+      limit: 10,
+    });
     queryClient.setQueryData(otherPageKey, {
       data: [ACEITE],
       meta: { page: 2, limit: 10, total: 19, totalPages: 2 },
@@ -55,7 +60,12 @@ describe("optimistic product cache", () => {
 
   it("restores only the failed product and keeps other successful updates", () => {
     const queryClient = new QueryClient();
-    const listKey = queryKeys.productList({ page: 1, limit: 10 });
+    const listKey = queryKeys.productList({
+      sort_by: "name",
+      sort_order: "asc",
+      page: 1,
+      limit: 10,
+    });
     queryClient.setQueryData(listKey, {
       data: [YERBA, ACEITE],
       meta: { page: 1, limit: 10, total: 2, totalPages: 1 },

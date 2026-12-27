@@ -46,6 +46,24 @@ let patchFailure: {
 } | null = null;
 let patchResponseOverride: Product | null = null;
 
+type ListHold = {
+  search: string | undefined;
+  ignoreAbort: boolean;
+  started: boolean;
+  promise: Promise<void>;
+  resolve: () => void;
+  reject: (error: unknown) => void;
+  failure: {
+    status: number | null;
+    message: string;
+    kind: "http" | "network";
+  } | null;
+};
+
+const listHolds: ListHold[] = [];
+const startedListSearches: string[] = [];
+const abortedListSearches: string[] = [];
+
 function createCatalog(
   products: readonly Product[] = PRODUCT_FIXTURES,
   categories: readonly Category[] = CATEGORY_FIXTURES,
@@ -237,6 +255,22 @@ async function mockTransport(config: HttpRequestConfig): Promise<HttpResponse> {
   }
 
   if (config.method === "GET" && config.path === "/products") {
+    const search = readString(config.query?.search);
+    startedListSearches.push(search ?? "");
+    const hold = takeListHold(search);
+
+    if (hold) {
+      hold.started = true;
+      await waitForListHold(hold, config.signal, search ?? "");
+      if (hold.failure) {
+        throw new HttpError(hold.failure.message, {
+          status: hold.failure.status,
+          messages: [hold.failure.message],
+          kind: hold.failure.kind,
+        });
+      }
+    }
+
     return json(200, queryProducts(catalog.products, toListQuery(config)));
   }
 
@@ -381,10 +415,111 @@ export function overrideNextPatchResponse(product: Product): void {
   patchResponseOverride = product;
 }
 
+function takeListHold(search: string | undefined): ListHold | undefined {
+  const index = listHolds.findIndex(
+    (hold) => hold.search === undefined || hold.search === search,
+  );
+
+  if (index === -1) {
+    return undefined;
+  }
+
+  const [hold] = listHolds.splice(index, 1);
+  return hold;
+}
+
+function waitForListHold(
+  hold: ListHold,
+  signal: AbortSignal | undefined,
+  search: string,
+): Promise<void> {
+  if (hold.ignoreAbort || !signal) {
+    return hold.promise;
+  }
+
+  if (signal.aborted) {
+    abortedListSearches.push(search);
+    throw new DOMException("The operation was aborted.", "AbortError");
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = () => {
+      abortedListSearches.push(search);
+      reject(new DOMException("The operation was aborted.", "AbortError"));
+    };
+
+    signal.addEventListener("abort", onAbort, { once: true });
+    hold.promise.then(
+      () => {
+        signal.removeEventListener("abort", onAbort);
+        resolve();
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+export function holdNextProductList(options?: {
+  search?: string;
+  ignoreAbort?: boolean;
+}): {
+  started: () => boolean;
+  release: () => void;
+  fail: (
+    status: number | null,
+    message: string,
+    kind?: "http" | "network",
+  ) => void;
+} {
+  let resolveHold: () => void = () => undefined;
+  let rejectHold: (error: unknown) => void = () => undefined;
+  const promise = new Promise<void>((resolve, reject) => {
+    resolveHold = resolve;
+    rejectHold = reject;
+  });
+
+  const hold: ListHold = {
+    search: options?.search,
+    ignoreAbort: options?.ignoreAbort === true,
+    started: false,
+    promise,
+    resolve: resolveHold,
+    reject: rejectHold,
+    failure: null,
+  };
+
+  listHolds.push(hold);
+
+  return {
+    started: () => hold.started,
+    release: () => {
+      resolveHold();
+    },
+    fail: (status, message, kind = status === null ? "network" : "http") => {
+      hold.failure = { status, message, kind };
+      resolveHold();
+    },
+  };
+}
+
+export function getStartedProductListSearches(): string[] {
+  return [...startedListSearches];
+}
+
+export function getAbortedProductListSearches(): string[] {
+  return [...abortedListSearches];
+}
+
 export function resetMockApi(): void {
   catalog = createCatalog();
   patchHold = null;
   patchFailure = null;
   patchResponseOverride = null;
+  listHolds.splice(0, listHolds.length);
+  startedListSearches.splice(0, startedListSearches.length);
+  abortedListSearches.splice(0, abortedListSearches.length);
   resetHttpTransport();
 }

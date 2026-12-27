@@ -111,3 +111,93 @@ npm run test:integration -w backend
 ```
 
 Las pruebas de frontend cubren la actualización inmediata, el recálculo financiero, la confirmación, el rollback y el simulador. Las de integración del backend cubren el fallo controlado, la persistencia intacta, el mecanismo deshabilitado y el bloqueo en producción.
+
+## Filtros y paginación en la URL
+
+El listado de productos usa la URL como única fuente de verdad. Un enlace compartido, una recarga o los botones Atrás y Adelante reconstruyen el mismo estado.
+
+### Parámetros admitidos
+
+Se usan los nombres del contrato `GET /products` y de `productListQuerySchema`:
+
+- `search`: nombre o SKU
+- `category_uuid`
+- `margin_status`: `meets`, `below`, `negative` o `undefined`
+- `sort_by`: `name`, `sku`, `cost`, `sale_price`, `target_margin` o `created_at`
+- `sort_order`: `asc` o `desc`
+- `page`
+- `limit`
+
+Los valores predeterminados (`sort_by=name`, `sort_order=asc`, `page=1`, `limit=10`) se omiten de la URL.
+
+Ejemplos:
+
+```text
+/products
+/products?search=yerba
+/products?category_uuid=11111111-1111-4111-8111-111111111102&margin_status=below
+/products?sort_by=cost&sort_order=desc&page=2&limit=10
+```
+
+### Validación
+
+Los parámetros se leen con `useSearchParams` y se normalizan con los esquemas Zod compartidos. Una página negativa, un UUID inválido o un orden desconocido se reemplazan por el valor predeterminado. Si un parámetro está duplicado, se usa el primero. La URL inválida se corrige con `replace` para no crear un ciclo ni una entrada extra en el historial. El frontend no envía parámetros inválidos al backend.
+
+### Historial y debounce
+
+Los cambios de filtros, orden y página hechos por el usuario usan `push`. Las normalizaciones automáticas y el ajuste de una página fuera de rango usan `replace`.
+
+El buscador actualiza el texto visible al instante y espera 300 ms antes de escribir `search` en la URL. Cada búsqueda consolidada crea una entrada de historial. Al volver atrás, al limpiar filtros o al desmontar la vista se cancela el debounce pendiente, así un temporizador viejo no pisa el estado restaurado.
+
+Al cambiar búsqueda, categoría, estado del margen, orden o límite, la página vuelve a 1 en la misma navegación. Si una eliminación deja la página actual fuera de rango, se navega a la última página válida.
+
+## Descarte de respuestas antiguas
+
+Cada combinación normalizada de filtros tiene su propia query key. TanStack Query cancela la consulta anterior con `AbortSignal` y solo la consulta vigente actualiza la tabla, el total y la paginación.
+
+Aunque una respuesta antigua no pueda cancelarse, queda aislada en su query key y no reemplaza los resultados actuales. Un error de una búsqueda anterior tampoco se muestra si la consulta vigente ya terminó bien.
+
+Mientras llega la consulta nueva se pueden conservar un momento los resultados anteriores, con el aviso **Actualizando resultados. Los valores visibles corresponden a la consulta anterior.**
+
+### Demostración de respuestas en desorden
+
+Backend:
+
+```env
+ENABLE_DEMO_SEARCH_DELAYS=true
+```
+
+Frontend:
+
+```env
+VITE_ENABLE_DEMO_SEARCH_DELAYS=true
+```
+
+Reiniciá ambos procesos. En producción el mecanismo permanece desactivado.
+
+Con el modo activo, `GET /products` demora solo estas búsquedas:
+
+- `yerba`: 2500 ms. Resultado: Yerba mate Playadito 1 kg.
+- `aceite`: 1500 ms. Resultado: Aceite de girasol Cocinero 900 ml.
+- `azucar` o `azúcar`: 300 ms. Resultado: Azúcar Ledesma 1 kg.
+
+Para verificarlo a mano:
+
+1. Abrí `/products`.
+2. Buscá `yerba` y, antes de que termine, buscá `aceite`.
+3. La tabla debe quedar con el aceite aunque la búsqueda de yerba termine después.
+4. En Network, la solicitud `search=yerba` puede aparecer cancelada. Si el navegador no la cancela, igual no debe reemplazar el resultado de `aceite`.
+
+La demostración no modifica PostgreSQL y no demora búsquedas fuera de esa lista.
+
+### Prueba obligatoria
+
+Desde la raíz:
+
+```bash
+npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx
+```
+
+Esa prueba inicia la búsqueda A, deja su respuesta pendiente, inicia B, resuelve B, comprueba la tabla y los metadatos de B, resuelve A más tarde y verifica que A no pisa a B. El transporte simulado ignora `AbortSignal`. El archivo está en `frontend/src/pages/stale-search-responses.spec.tsx`.
+
+Las pruebas de sincronización con la URL están en `frontend/src/pages/product-url-sync.spec.tsx`. Las de integración de las demoras están en `backend/test/demo-search-delay.e2e-spec.ts`.

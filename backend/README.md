@@ -123,6 +123,16 @@ ENABLE_DEMO_FAILURES=true
 
 Luego enviá `X-Demo-Failure: 1` en un `PATCH /products/:uuid`. La API espera 1500 ms, responde 500 y no modifica PostgreSQL. En producción el mecanismo no se activa.
 
+## Descarte de respuestas antiguas
+
+Para demorar de forma controlada algunas búsquedas de `GET /products` en desarrollo o testing:
+
+```env
+ENABLE_DEMO_SEARCH_DELAYS=true
+```
+
+Las búsquedas `yerba`, `aceite` y `azúcar` esperan 2500 ms, 1500 ms y 300 ms. El detalle está en el README de la raíz, secciones **Filtros y paginación en la URL** y **Descarte de respuestas antiguas**.
+
 Actualizar un producto:
 
 ```bash

@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Package, SearchX } from "lucide-react";
 import type { CreateProduct, ProductSortBy, UpdateProduct } from "@marginok/shared";
 import {
@@ -11,17 +11,15 @@ import {
   Pagination,
   Skeleton,
 } from "../../components/ui";
-import { getErrorMessage } from "../../api/http-error";
+import { getErrorMessage, isAbortError } from "../../api/http-error";
+import { useDebouncedSearch } from "../../hooks/use-debounced-search";
 import { useCategoriesQuery } from "../categories/use-categories";
+import { DemoSearchDelayHint } from "../demo/DemoSearchDelayHint";
 import { useToast } from "../notifications/toast-context";
 import { ProductFormModal } from "./ProductFormModal";
 import { ProductTable, type ProductAction } from "./ProductTable";
 import { ProductToolbar } from "./ProductToolbar";
-import {
-  DEFAULT_PRODUCT_QUERY,
-  toProductListQuery,
-  type ProductQuery,
-} from "./query-products";
+import { hasActiveProductFilters } from "./product-list-params";
 import {
   useCreateProduct,
   useDeleteProduct,
@@ -29,29 +27,27 @@ import {
   useProductsQuery,
   useUpdateProduct,
 } from "./use-products";
+import { useProductFilters } from "./use-product-filters";
 import styles from "./ProductsView.module.css";
 import type { Product } from "../../api/contracts";
-import {
-  buildOptimisticProduct,
-} from "./optimistic-product-cache";
-import {
-  isProductUpdatePending,
-} from "./product-update-lock";
+import { buildOptimisticProduct } from "./optimistic-product-cache";
+import { isProductUpdatePending } from "./product-update-lock";
 import { productUpdateLiveMessage } from "./product-update-status";
 import { useProductUpdatePhase } from "./use-product-update-status";
-
-function hasActiveFilters(query: ProductQuery): boolean {
-  return (
-    query.search.trim().length > 0 ||
-    query.categoryUuid.length > 0 ||
-    query.marginStatus !== "all"
-  );
-}
 
 export function ProductsView() {
   const { notify } = useToast();
   const navigate = useNavigate();
-  const [query, setQuery] = useState<ProductQuery>(DEFAULT_PRODUCT_QUERY);
+  const location = useLocation();
+  const {
+    query,
+    listQuery,
+    updateFilters,
+    setPage,
+    setLimit,
+    resetFilters,
+    clampPage,
+  } = useProductFilters();
   const [createOpen, setCreateOpen] = useState(false);
   const [editingUuid, setEditingUuid] = useState<string | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
@@ -61,7 +57,15 @@ export function ProductsView() {
   const [retryFormKey, setRetryFormKey] = useState(0);
   const [statusProduct, setStatusProduct] = useState<Product | null>(null);
 
-  const listQuery = useMemo(() => toProductListQuery(query), [query]);
+  const search = useDebouncedSearch(
+    query.search,
+    (value) => {
+      updateFilters({ search: value });
+    },
+    300,
+    location.key,
+  );
+
   const productsQuery = useProductsQuery(listQuery);
   const categoriesQuery = useCategoriesQuery();
   const editingQuery = useProductQuery(editingUuid ?? undefined);
@@ -69,19 +73,26 @@ export function ProductsView() {
   const updateMutation = useUpdateProduct();
   const deleteMutation = useDeleteProduct();
 
-  const updateQuery = (patch: Partial<ProductQuery>) => {
-    setQuery((current) => ({ ...current, ...patch }));
-  };
-
   const handleSort = (sortBy: ProductSortBy) => {
-    setQuery((current) => ({
-      ...current,
+    updateFilters({
       sortBy,
       sortOrder:
-        current.sortBy === sortBy && current.sortOrder === "asc" ? "desc" : "asc",
-      page: 1,
-    }));
+        query.sortBy === sortBy && query.sortOrder === "asc" ? "desc" : "asc",
+    });
   };
+
+  const clearFilters = () => {
+    search.resetToCommitted();
+    resetFilters();
+  };
+
+  useEffect(() => {
+    if (!productsQuery.data || productsQuery.isPlaceholderData) {
+      return;
+    }
+
+    clampPage(productsQuery.data.meta.totalPages);
+  }, [clampPage, productsQuery.data, productsQuery.isPlaceholderData]);
 
   const openAction = (action: ProductAction, product: Product) => {
     if (action === "edit") {
@@ -183,20 +194,38 @@ export function ProductsView() {
     void categoriesQuery.refetch();
   };
 
+  const productsError =
+    productsQuery.error && !isAbortError(productsQuery.error)
+      ? productsQuery.error
+      : null;
+  const categoriesError =
+    categoriesQuery.error && !isAbortError(categoriesQuery.error)
+      ? categoriesQuery.error
+      : null;
   const isInitialLoading =
     (productsQuery.isPending && !productsQuery.data) ||
     (categoriesQuery.isPending && !categoriesQuery.data);
-  const loadError = productsQuery.error ?? categoriesQuery.error;
+  const loadError = productsError ?? categoriesError;
   const result = productsQuery.data;
   const categories = categoriesQuery.data ?? [];
+  const filtersAreActive = hasActiveProductFilters({
+    ...query,
+    search: search.isPending ? search.draft : query.search,
+  });
   const catalogIsEmpty =
     result !== undefined &&
     result.meta.total === 0 &&
-    !hasActiveFilters(query);
+    !filtersAreActive &&
+    !productsQuery.isPlaceholderData;
   const searchHasNoResults =
     result !== undefined &&
     result.meta.total === 0 &&
-    hasActiveFilters(query);
+    filtersAreActive &&
+    !productsQuery.isPlaceholderData &&
+    !search.isPending;
+  const isUpdatingResults =
+    productsQuery.isFetching || productsQuery.isPlaceholderData;
+  const toolbarQuery = { ...query, search: search.draft };
 
   return (
     <div className={styles.page}>
@@ -207,6 +236,14 @@ export function ProductsView() {
           <Button onClick={() => setCreateOpen(true)}>Nuevo producto</Button>
         }
       />
+
+      <DemoSearchDelayHint />
+
+      {search.isPending ? (
+        <p className={styles.sessionNote} aria-live="polite">
+          Búsqueda pendiente...
+        </p>
+      ) : null}
 
       {isInitialLoading ? (
         <div className={styles.skeleton} aria-busy="true" aria-live="polite">
@@ -226,9 +263,25 @@ export function ProductsView() {
         />
       ) : null}
 
-      {result && categoriesQuery.data ? (
+      {loadError && result ? (
+        <ErrorState
+          title="No se pudieron cargar los productos"
+          description={getErrorMessage(
+            loadError,
+            "No se pudieron cargar los productos.",
+          )}
+          action={<Button onClick={retry}>Reintentar</Button>}
+        />
+      ) : null}
+
+      {result && categoriesQuery.data && !loadError ? (
         <>
-          {productsQuery.isFetching ? (
+          {productsQuery.isPlaceholderData ? (
+            <p className={styles.sessionNote} aria-live="polite">
+              Actualizando resultados. Los valores visibles corresponden a la
+              consulta anterior.
+            </p>
+          ) : productsQuery.isFetching ? (
             <p className={styles.sessionNote} aria-live="polite">
               Actualizando productos...
             </p>
@@ -237,11 +290,12 @@ export function ProductsView() {
           <ProductUpdateLiveRegion product={statusProduct} />
 
           <ProductToolbar
-            query={query}
+            query={toolbarQuery}
             categories={categories}
             resultCount={result.meta.total}
-            onQueryChange={updateQuery}
-            onClear={() => setQuery(DEFAULT_PRODUCT_QUERY)}
+            onQueryChange={updateFilters}
+            onSearchChange={search.setSearch}
+            onClear={clearFilters}
           />
 
           {catalogIsEmpty ? (
@@ -258,7 +312,7 @@ export function ProductsView() {
               title="No hay resultados para esa búsqueda"
               description="Probá con otro nombre, SKU o filtro."
               action={
-                <Button variant="secondary" onClick={() => setQuery(DEFAULT_PRODUCT_QUERY)}>
+                <Button variant="secondary" onClick={clearFilters}>
                   Limpiar filtros
                 </Button>
               }
@@ -266,7 +320,7 @@ export function ProductsView() {
           ) : null}
 
           {result.data.length > 0 ? (
-            <>
+            <div aria-busy={isUpdatingResults}>
               <ProductTable
                 products={result.data}
                 sortBy={query.sortBy}
@@ -276,10 +330,18 @@ export function ProductsView() {
               />
               <Pagination
                 meta={result.meta}
-                onPageChange={(page) => updateQuery({ page })}
-                onLimitChange={(limit) => updateQuery({ limit, page: 1 })}
+                onPageChange={(page) => {
+                  if (!productsQuery.isPlaceholderData) {
+                    setPage(page);
+                  }
+                }}
+                onLimitChange={(limit) => {
+                  if (!productsQuery.isPlaceholderData) {
+                    setLimit(limit);
+                  }
+                }}
               />
-            </>
+            </div>
           ) : null}
         </>
       ) : null}

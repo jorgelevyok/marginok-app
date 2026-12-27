@@ -11,6 +11,9 @@ export const envSchema = z.object({
   ENABLE_DEMO_FAILURES: z
     .enum(['true', 'false'])
     .default('false'),
+  ENABLE_DEMO_SEARCH_DELAYS: z
+    .enum(['true', 'false'])
+    .default('false'),
 });
 
 export type Env = z.infer<typeof envSchema>;

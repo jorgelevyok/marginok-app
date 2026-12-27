@@ -25,6 +25,22 @@ export function isHttpError(error: unknown): error is HttpError {
   return error instanceof HttpError;
 }
 
+export function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return true;
+  }
+
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  if ("name" in error && error.name === "CanceledError") {
+    return true;
+  }
+
+  return "code" in error && error.code === "ERR_CANCELED";
+}
+
 export function getErrorMessage(error: unknown, fallback: string): string {
   if (isHttpError(error)) {
     return error.messages[0] ?? error.message;

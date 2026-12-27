@@ -1,5 +1,6 @@
+import type { ProductListQuery } from "@marginok/shared";
 import { QueryClient } from "@tanstack/react-query";
-import { isHttpError } from "../api/http-error";
+import { isAbortError, isHttpError } from "../api/http-error";
 
 export function createQueryClient() {
   return new QueryClient({
@@ -7,6 +8,10 @@ export function createQueryClient() {
       queries: {
         staleTime: 15_000,
         retry: (failureCount, error) => {
+          if (isAbortError(error)) {
+            return false;
+          }
+
           if (isHttpError(error) && error.status !== null && error.status < 500) {
             return false;
           }
@@ -23,7 +28,20 @@ export function createQueryClient() {
 
 export const queryKeys = {
   products: ["products"] as const,
-  productList: (query: unknown) => ["products", "list", query] as const,
+  productList: (query: ProductListQuery) =>
+    [
+      "products",
+      "list",
+      {
+        search: query.search ?? "",
+        category_uuid: query.category_uuid ?? "",
+        margin_status: query.margin_status ?? "",
+        sort_by: query.sort_by,
+        sort_order: query.sort_order,
+        page: query.page,
+        limit: query.limit,
+      },
+    ] as const,
   product: (uuid: string) => ["products", "detail", uuid] as const,
   allProducts: ["products", "all"] as const,
   categories: ["categories"] as const,

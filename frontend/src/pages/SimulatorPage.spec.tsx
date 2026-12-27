@@ -335,6 +335,7 @@ describe("Simulator", () => {
 
     await user.click(screen.getByRole("link", { name: "Productos" }));
     await user.type(await screen.findByLabelText("Buscar"), PLAYADITO.name);
+    expect(await screen.findByText(PLAYADITO.name)).toBeInTheDocument();
     expectMoney(await screen.findByRole("table"), expected.adjusted_cost);
 
     await user.click(screen.getByRole("link", { name: "Resumen" }));

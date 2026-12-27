@@ -10,6 +10,7 @@ interface ProductToolbarProps {
   categories: readonly Category[];
   resultCount: number;
   onQueryChange: (patch: Partial<ProductQuery>) => void;
+  onSearchChange: (search: string) => void;
   onClear: () => void;
 }
 
@@ -40,6 +41,7 @@ export function ProductToolbar({
   categories,
   resultCount,
   onQueryChange,
+  onSearchChange,
   onClear,
 }: ProductToolbarProps) {
   const hasFilters =
@@ -57,9 +59,7 @@ export function ProductToolbar({
           type="search"
           placeholder="Nombre o SKU"
           value={query.search}
-          onChange={(event) =>
-            onQueryChange({ search: event.target.value, page: 1 })
-          }
+          onChange={(event) => onSearchChange(event.target.value)}
         />
         <Select
           label="Categoría"
