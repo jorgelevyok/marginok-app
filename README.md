@@ -275,4 +275,132 @@ En jsdom, la regla de contraste de axe puede quedar incompleta porque el entorno
 - axe-core en jsdom no sustituye una auditoría con lector de pantalla ni una medición de contraste en el navegador.
 - La tabla de productos usa desplazamiento horizontal en pantallas angostas; ese desplazamiento es una excepción de contenido bidimensional.
 - El Error Boundary cubre fallos de renderizado. No reemplaza el manejo de errores HTTP ni de mutaciones.
-- Todavía no hay una suite E2E con Playwright.
+
+## Pruebas End-to-End con Playwright
+
+La suite E2E verifica los flujos principales de MargenOK contra un frontend y un backend reales. Usa Chromium, TypeScript estricto y la base PostgreSQL `marginok_e2e`, separada de desarrollo (`marginok`) y de integración (`marginok_test`).
+
+### Requisitos previos
+
+- Node.js y npm.
+- Docker Desktop en ejecución.
+- Dependencias instaladas con `npm install`.
+- `backend/.env` creado a partir de `backend/.env.example`.
+- `frontend/.env` creado a partir de `frontend/.env.example`.
+- Navegador Chromium de Playwright:
+
+```bash
+npx playwright install chromium
+```
+
+En Windows también funciona desde Git Bash. Los scripts no dependen de rutas absolutas de una computadora.
+
+### Bases de datos
+
+| Uso | Nombre | Puerto |
+| --- | --- | --- |
+| Desarrollo | `marginok` | 5434 |
+| Integración | `marginok_test` | 5434 |
+| E2E | `marginok_e2e` | 5434 |
+
+Los scripts E2E rechazan `marginok`, `marginok_test`, `postgres` y cualquier nombre distinto de `marginok_e2e`. Tampoco se ejecutan con `NODE_ENV=production`.
+
+Si el volumen de Docker ya existía, el script de preparación crea `marginok_e2e` cuando falta. En un volumen nuevo, `docker/postgres/init/01-create-test-db.sql` crea `marginok_test` y `marginok_e2e`.
+
+La preparación ejecuta las migraciones reales y carga datos deterministas: el catálogo base más un producto para el simulador y un producto con pérdida. Cada prueba restablece esa base. No usa productos creados a mano durante el desarrollo.
+
+### Servidores de la suite
+
+`npm run test:e2e` levanta:
+
+- API en `http://localhost:3001`, con `DATABASE_NAME=marginok_e2e`;
+- frontend en `http://localhost:5174`, con `VITE_API_URL=http://localhost:3001`.
+
+No reutiliza los servidores de desarrollo en 3000 y 5173. Así las pruebas no escriben en la base de desarrollo. Al terminar, Playwright cierra los procesos que inició.
+
+Las demoras y el fallo controlado de demostración se habilitan solo en estos procesos E2E. En producción permanecen desactivados.
+
+### Ejecución
+
+Suite completa:
+
+```bash
+npm run test:e2e
+```
+
+Una prueba o un archivo:
+
+```bash
+npx playwright test e2e/specs/products-crud.spec.ts
+npx playwright test e2e/specs/products-crud.spec.ts -g "crea un producto"
+```
+
+Modo visual, UI y debug:
+
+```bash
+npm run test:e2e:headed
+npm run test:e2e:ui
+npm run test:e2e:debug
+```
+
+Reporte HTML:
+
+```bash
+npm run test:e2e:report
+```
+
+El reporte queda en `playwright-report/`. Capturas, videos y traces de fallos quedan en `test-results/`. Esos artefactos no se versionan.
+
+Las pruebas de integración del backend siguen en:
+
+```bash
+npm run test:integration
+```
+
+### Ubicación de los archivos
+
+```
+e2e/
+  fixtures/
+  helpers/
+  specs/
+    navigation.spec.ts
+    products-crud.spec.ts
+    shared-validation.spec.ts
+    optimistic-update.spec.ts
+    filters-url.spec.ts
+    stale-responses.spec.ts
+    simulator.spec.ts
+    ui-states.spec.ts
+    accessibility.spec.ts
+    responsive.spec.ts
+playwright.config.ts
+```
+
+La suite usa un solo worker porque las pruebas de escritura comparten `marginok_e2e`. Cada caso restablece los datos y no depende del anterior.
+
+### Pruebas reales e interceptaciones
+
+Los flujos de alta, edición, baja, validación compartida, persistencia del simulador y rollback usan la API y PostgreSQL reales.
+
+Algunas pruebas de estados de interfaz interceptan HTTP para reproducir carga, error de conexión, HTTP 500 o reintento. La actualización optimista retiene el `PATCH` real y después lo deja continuar; no reemplaza la persistencia por una respuesta ficticia.
+
+La prueba E2E de búsquedas usa las demoras controladas del backend. Si `AbortSignal` cancela la búsqueda anterior, se verifica la cancelación y que sigan visibles los resultados nuevos. La prueba de Vitest `frontend/src/pages/stale-search-responses.spec.tsx` sigue cubriendo el descarte aunque el transporte ignore la cancelación.
+
+### Matriz de requisitos
+
+| Requisito | Archivos |
+| --- | --- |
+| Navegación y rutas | `e2e/specs/navigation.spec.ts` |
+| CRUD de productos e indicadores | `e2e/specs/products-crud.spec.ts` |
+| Validación compartida frontend/backend | `e2e/specs/shared-validation.spec.ts` |
+| Actualización optimista | `e2e/specs/optimistic-update.spec.ts` |
+| Rollback con fallo controlado real | `e2e/specs/optimistic-update.spec.ts` |
+| Filtros, paginación y URL | `e2e/specs/filters-url.spec.ts` |
+| Descarte de respuestas antiguas | `e2e/specs/stale-responses.spec.ts`, `frontend/src/pages/stale-search-responses.spec.tsx` |
+| Simulador de inflación | `e2e/specs/simulator.spec.ts` |
+| Estados de carga, error y vacío | `e2e/specs/ui-states.spec.ts` |
+| Teclado y auditorías axe | `e2e/specs/accessibility.spec.ts` |
+| Viewports desktop, tablet y mobile | `e2e/specs/responsive.spec.ts` |
+| Aislamiento de PostgreSQL | `backend/src/database/e2e-database.ts`, `backend/src/database/prepare-e2e-database.ts` |
+

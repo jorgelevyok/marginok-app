@@ -25,6 +25,8 @@
     "test:integration": "npm run db:test:prepare && vitest run --config ./vitest.config.e2e.ts",
     "test:all": "npm run test:unit && npm run test:integration",
     "db:test:prepare": "npm run build && node dist/database/prepare-test-database.js",
+    "db:e2e:prepare": "npm run build && node dist/database/prepare-e2e-database.js",
+    "db:e2e:reset": "node dist/database/prepare-e2e-database.js --reset",
     "typeorm": "typeorm",
     "migration:run": "npm run build && typeorm migration:run -d ./dist/database/data-source.js",
     "migration:revert": "npm run build && typeorm migration:revert -d ./dist/database/data-source.js",

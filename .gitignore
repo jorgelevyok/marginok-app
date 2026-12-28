@@ -29,6 +29,8 @@ playwright-report/
 test-results/
 blob-report/
 playwright/.cache/
+e2e/playwright-report/
+e2e/test-results/
 
 # Editors and OS
 .vscode/*
