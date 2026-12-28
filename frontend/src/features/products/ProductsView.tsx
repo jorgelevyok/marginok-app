@@ -32,7 +32,10 @@ import {
 import { useProductFilters } from "./use-product-filters";
 import styles from "./ProductsView.module.css";
 import type { Product } from "../../api/contracts";
-import { buildOptimisticProduct } from "./optimistic-product-cache";
+import {
+  applyProductPatchToFormValues,
+  type ProductFormValues,
+} from "./product-form-values";
 import { isProductUpdatePending } from "./product-update-lock";
 import { productUpdateLiveMessage } from "./product-update-status";
 import { useProductUpdatePhase } from "./use-product-update-status";
@@ -56,6 +59,8 @@ export function ProductsView() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [retryProduct, setRetryProduct] = useState<Product | null>(null);
+  const [retryFormValues, setRetryFormValues] =
+    useState<ProductFormValues | null>(null);
   const [retryFormKey, setRetryFormKey] = useState(0);
   const [statusProduct, setStatusProduct] = useState<Product | null>(null);
 
@@ -104,6 +109,7 @@ export function ProductsView() {
 
       setEditError(null);
       setRetryProduct(null);
+      setRetryFormValues(null);
       setEditingUuid(product.uuid);
       return;
     }
@@ -149,6 +155,7 @@ export function ProductsView() {
     setStatusProduct(current ?? null);
     setEditingUuid(null);
     setRetryProduct(null);
+    setRetryFormValues(null);
 
     try {
       await updateMutation.mutateAsync({ uuid, input });
@@ -159,9 +166,8 @@ export function ProductsView() {
         "No se pudo actualizar el producto.",
       );
       if (current) {
-        setRetryProduct(
-          buildOptimisticProduct(current, input, categoriesQuery.data),
-        );
+        setRetryProduct(current);
+        setRetryFormValues(applyProductPatchToFormValues(current, input));
         setRetryFormKey((value) => value + 1);
         setEditingUuid(uuid);
         setStatusProduct(current);
@@ -409,6 +415,7 @@ export function ProductsView() {
             open={editingUuid !== null && !editingQuery.isError}
             categories={categories}
             product={retryProduct ?? editingQuery.data}
+            initialValues={retryFormValues ?? undefined}
             formKey={`${editingUuid ?? "edit"}-${retryFormKey}`}
             submitting={
               editingUuid !== null && isProductUpdatePending(editingUuid)
@@ -418,6 +425,7 @@ export function ProductsView() {
               setEditingUuid(null);
               setEditError(null);
               setRetryProduct(null);
+              setRetryFormValues(null);
             }}
             onCreate={async () => undefined}
             onUpdate={handleUpdate}

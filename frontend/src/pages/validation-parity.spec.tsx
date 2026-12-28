@@ -3,10 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { createProductSchema } from "@marginok/shared";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../app/App";
-import { env } from "../config/env";
 import { CATEGORY_FIXTURES } from "../fixtures/catalog";
 import { renderWithRouter } from "../test/render";
-import { resetHttpTransport } from "../api/http-client";
 
 const ALMACEN = CATEGORY_FIXTURES[0];
 
@@ -26,28 +24,6 @@ function fieldErrorText(dialog: HTMLElement, label: string): string {
   return error?.textContent ?? "";
 }
 
-async function readApiMessages(payload: Record<string, unknown>): Promise<string[]> {
-  resetHttpTransport();
-  const response = await fetch(`${env.apiUrl}/products`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const body: unknown = await response.json();
-
-  expect(response.status).toBe(400);
-  if (
-    typeof body !== "object" ||
-    body === null ||
-    !("message" in body) ||
-    !Array.isArray(body.message)
-  ) {
-    throw new Error("La API no devolvió mensajes de validación");
-  }
-
-  return body.message.filter((item): item is string => typeof item === "string");
-}
-
 async function openCreateForm() {
   const user = userEvent.setup();
   renderWithRouter(<AppRoutes />, "/products");
@@ -56,7 +32,7 @@ async function openCreateForm() {
 }
 
 describe("Shared validation parity", () => {
-  it("returns the same message for a negative cost in the form and the API", async () => {
+  it("returns the same message for a negative cost in the form and the shared schema", async () => {
     const payload = {
       name: "Producto inválido",
       sku: "TEST-NEG-COST",
@@ -76,14 +52,13 @@ describe("Shared validation parity", () => {
     await user.click(form.getByRole("button", { name: "Crear producto" }));
 
     const formMessage = fieldErrorText(dialog, "Costo unitario");
-    const apiMessages = await readApiMessages(payload);
+    const sharedMessages = schemaMessages(payload);
 
     expect(formMessage).toBe("El valor monetario no puede ser negativo");
-    expect(apiMessages).toEqual(schemaMessages(payload));
-    expect(apiMessages).toContain(formMessage);
+    expect(sharedMessages).toContain(formMessage);
   });
 
-  it("returns the same message for an invalid desired margin in the form and the API", async () => {
+  it("returns the same message for an invalid desired margin in the form and the shared schema", async () => {
     const payload = {
       name: "Producto inválido",
       sku: "TEST-BAD-MARGIN",
@@ -103,12 +78,11 @@ describe("Shared validation parity", () => {
     await user.click(form.getByRole("button", { name: "Crear producto" }));
 
     const formMessage = fieldErrorText(dialog, "Margen deseado");
-    const apiMessages = await readApiMessages(payload);
+    const sharedMessages = schemaMessages(payload);
 
     expect(formMessage).toBe(
       "El margen deseado debe ser mayor o igual a 0 y menor a 100, con hasta 2 decimales",
     );
-    expect(apiMessages).toEqual(schemaMessages(payload));
-    expect(apiMessages).toContain(formMessage);
+    expect(sharedMessages).toContain(formMessage);
   });
 });

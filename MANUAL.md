@@ -18,7 +18,7 @@ MargenOK no pide usuario ni contraseña. Cuando la aplicación está iniciada, s
 
 Si todavía no está iniciada, pedile a quien prepara el sistema que siga las instrucciones de [README.md](README.md). Después volvé a abrir esa dirección.
 
-Al entrar vas a ver el **Resumen**.
+Al entrar vas a ver el **Resumen**. El catálogo inicial de ejemplo tiene 19 productos.
 
 ## Conocer la aplicación
 
@@ -181,13 +181,15 @@ No hay papelera ni forma de recuperar el producto desde la aplicación.
 | Un campo tiene un valor incorrecto | El formulario encontró un dato inválido, por ejemplo un costo negativo. | Corregí el campo marcado y volvé a guardar. |
 | El SKU ya existe | Ya hay otro producto con ese código. | Usá un SKU distinto. |
 | No se pudieron cargar los datos | La pantalla no pudo obtener la información. | Pulsá **Reintentar**. Si sigue igual, pedí que revisen que la aplicación esté iniciada. |
-| No se pudieron guardar los cambios | El cambio no se pudo confirmar. MargenOK recupera automáticamente los valores anteriores. | Revisá el aviso, corregí los datos si hace falta y volvé a intentar. |
+| No se pudieron guardar los cambios | El cambio no se pudo confirmar. El listado recupera los valores anteriores. El formulario de edición sigue abierto con los datos que ingresaste, para que puedas corregirlos y reintentar. | Revisá el aviso, corregí los datos si hace falta y pulsá **Guardar cambios**. Si cerrás el formulario, Escape o **Cancelar** piden confirmar porque esos datos todavía no se guardaron. |
 | El margen está por debajo del objetivo | El precio actual no alcanza el margen deseado. | Revisá el producto en el listado o usá el simulador para ver un precio sugerido. |
 | La simulación todavía no tiene un producto seleccionado | El simulador necesita un producto para calcular. | Buscá y seleccioná un producto. |
 
 ![Costo negativo marcado en el formulario](docs/screenshots/12-validation-error.png)
 
 ![Aviso de que no se pudieron guardar los cambios y se restauraron los valores anteriores](docs/screenshots/13-update-error.png)
+
+Esa captura muestra un fallo de guardado. En el uso normal no aparece **Modo demo**. Esa herramienta solo se ve si quien prepara el sistema activó las demostraciones técnicas del README.
 
 ## Uso mediante teclado
 
@@ -197,6 +199,6 @@ Podés usar MargenOK sin mouse:
 - **Shift + Tab** vuelve al control anterior.
 - Al entrar, el primer Tab muestra **Saltar al contenido**. Enter lleva al contenido principal.
 - **Enter** o la barra espaciadora activan botones y enlaces.
-- **Escape** cierra ventanas de crear, editar, eliminar, aplicar valores y ayuda, si no hay un guardado en curso.
+- **Escape** cierra ventanas de crear, editar, eliminar, aplicar valores y ayuda, si no hay un guardado en curso. Si el formulario de crear o editar tiene cambios sin guardar, Escape abre **Cambios sin guardar**. Para salir, pulsá **Descartar cambios**. Para seguir editando, pulsá **Cancelar**.
 
 Los campos del formulario tienen nombre visible: Nombre del producto, SKU, Categoría, Costo unitario, Precio de venta y Margen deseado. Si un dato es inválido, el foco va al primer campo con error.

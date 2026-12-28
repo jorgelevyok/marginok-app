@@ -96,12 +96,21 @@ test.describe("Actualización optimista", () => {
     await expectErrorToast(page, "No se pudo actualizar el producto. Se restauraron los valores anteriores.");
     await expect(page.getByRole("status").filter({ hasText: "Producto actualizado correctamente." })).toHaveCount(0);
 
-    await page.reload();
-    await expect(productRow(page, ACEITE.name)).toContainText(formatMoney(ACEITE.salePrice));
+    const persistedAfterFailure = await getProduct(request, ACEITE.uuid);
+    expect(persistedAfterFailure.product?.sale_price).toBe(ACEITE.salePrice);
+    expect(persistedAfterFailure.product?.cost).toBe(ACEITE.cost);
+    expect(persistedAfterFailure.product?.profit).toBe(ACEITE.profit);
 
-    const persisted = await getProduct(request, ACEITE.uuid);
-    expect(persisted.product?.sale_price).toBe(ACEITE.salePrice);
-    expect(persisted.product?.cost).toBe(ACEITE.cost);
-    expect(persisted.product?.profit).toBe(ACEITE.profit);
+    const retryDialog = page.getByRole("dialog", { name: "Editar producto" });
+    await expect(retryDialog).toBeVisible();
+    await expect(retryDialog.getByLabel("Precio de venta")).toHaveValue(NEXT_PRICE);
+    await expect(retryDialog.getByText("Fallo de demostración controlado. El producto no fue modificado.")).toBeVisible();
+
+    await retryDialog.getByRole("button", { name: "Guardar cambios" }).click();
+    await expectSuccessToast(page, "Producto actualizado correctamente.");
+    await expect(productRow(page, ACEITE.name)).toContainText(formatMoney(NEXT_PRICE));
+
+    const persistedAfterRetry = await getProduct(request, ACEITE.uuid);
+    expect(persistedAfterRetry.product?.sale_price).toBe(NEXT_PRICE);
   });
 });

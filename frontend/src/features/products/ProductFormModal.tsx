@@ -10,6 +10,7 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { ProductForm } from "./ProductForm";
+import type { ProductFormValues } from "./product-form-values";
 import styles from "./ProductForm.module.css";
 
 const FORM_ID = "product-form";
@@ -19,6 +20,7 @@ interface ProductFormModalProps {
   open: boolean;
   categories: readonly Category[];
   product?: Product;
+  initialValues?: ProductFormValues;
   formKey?: string;
   submitting: boolean;
   serverError?: string | null;
@@ -32,6 +34,7 @@ export function ProductFormModal({
   open,
   categories,
   product,
+  initialValues,
   formKey,
   submitting,
   serverError = null,
@@ -113,6 +116,7 @@ export function ProductFormModal({
               formId={FORM_ID}
               categories={categories}
               product={product}
+              initialValues={initialValues}
               submitting={submitting}
               serverError={serverError}
               onCreate={onCreate}

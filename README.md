@@ -169,7 +169,20 @@ No hace falta crear los `.env` a mano en una copia limpia. Los archivos existent
 | Salud de la API | [http://localhost:3000/health](http://localhost:3000/health) |
 | Swagger | [http://localhost:3000/api/docs](http://localhost:3000/api/docs) |
 
-PostgreSQL de desarrollo queda en el puerto `5434`, base `marginok`.
+PostgreSQL de desarrollo queda en el puerto `5434`, base `marginok`. Compose nombra el contenedor, la red y el volumen con el nombre del proyecto, que por defecto es el de la carpeta. El volumen de esta copia queda como `marginok-app_marginok_pgdata` si la carpeta se llama `marginok-app`.
+
+### Segundo clon en la misma máquina
+
+Un segundo clon no choca por el nombre del contenedor. Sí puede chocar si el primer clon sigue usando los puertos `5434`, `3000` o `5173`.
+
+En el segundo clon, con el primero todavía en ejecución:
+
+1. En `.env`, cambiá `POSTGRES_PORT` a un puerto libre, por ejemplo `5435`.
+2. En `backend/.env`, igualá `DATABASE_PORT` a ese puerto. Si `3000` está ocupado, cambiá también `PORT` y `CORS_ORIGIN`.
+3. En `frontend/.env`, apuntá `VITE_API_URL` a la API de ese clon.
+4. Si `5173` está ocupado, levantá el frontend en otro puerto, por ejemplo `npm run dev -w frontend -- --port 5175`, después de iniciar la base y la API.
+
+`npm run db:down` detiene el contenedor de esa carpeta y no borra el volumen. No uses `docker compose down -v` si querés conservar los datos.
 
 ### Detener y volver a iniciar
 
@@ -217,7 +230,7 @@ TypeScript no valida datos que llegan del navegador o de una solicitud HTTP. Zod
 
 ### TanStack Query, actualización optimista y rollback
 
-Al editar un producto, la tabla muestra el cambio antes de la respuesta del servidor. `onMutate` cancela consultas, guarda un snapshot y escribe el producto optimista. Si la API confirma, se reconcilia con la respuesta. Si falla, se restaura el snapshot y se avisa. El éxito se notifica solo después de la confirmación.
+Al editar un producto, la tabla muestra el cambio antes de la respuesta del servidor. `onMutate` cancela consultas, guarda un snapshot y escribe el producto optimista. Si la API confirma, se reconcilia con la respuesta. Si falla, se restaura el snapshot, se avisa y el formulario de edición vuelve a abrirse con los valores que se intentaron guardar, para reintentar. El éxito se notifica solo después de la confirmación.
 
 La simulación no usa esta mutación hasta que el usuario confirma **Aplicar nuevos valores**.
 
@@ -266,7 +279,7 @@ Las fórmulas y los esquemas se prueban en el paquete compartido. El frontend cu
 | Punto del núcleo | Implementación | Dónde se demuestra | Prueba o comando |
 | --- | --- | --- | --- |
 | 1. TypeScript estricto en cliente y servidor, sin `any` explícito ni `@ts-ignore` | `strict: true` en frontend, backend, paquete compartido y E2E. El código propio no usa `any` explícito ni `@ts-ignore`. | [frontend/tsconfig.app.json](frontend/tsconfig.app.json), [frontend/tsconfig.node.json](frontend/tsconfig.node.json), [backend/tsconfig.json](backend/tsconfig.json), [packages/shared/tsconfig.json](packages/shared/tsconfig.json), [e2e/tsconfig.json](e2e/tsconfig.json) | `npm run lint` y `npm run build` |
-| 2. El mismo esquema de validación en el formulario y en la API | `createProductSchema` y `updateProductSchema` se usan en el formulario y en `ZodValidationPipe`. | [packages/shared/src/schemas/product.schema.ts](packages/shared/src/schemas/product.schema.ts), [frontend/src/features/products/ProductForm.tsx](frontend/src/features/products/ProductForm.tsx), [backend/src/modules/products/products.controller.ts](backend/src/modules/products/products.controller.ts) | `npm run test -w frontend -- src/pages/validation-parity.spec.tsx`, `npm run test:integration -w backend`, `npx playwright test e2e/specs/shared-validation.spec.ts` |
+| 2. El mismo esquema de validación en el formulario y en la API | `createProductSchema` y `updateProductSchema` se usan en el formulario y en `ZodValidationPipe`. | [packages/shared/src/schemas/product.schema.ts](packages/shared/src/schemas/product.schema.ts), [frontend/src/features/products/ProductForm.tsx](frontend/src/features/products/ProductForm.tsx), [backend/src/modules/products/products.controller.ts](backend/src/modules/products/products.controller.ts) | `npm run test -w frontend -- src/pages/validation-parity.spec.tsx` compara el formulario con el esquema compartido y no necesita la API. La paridad contra la API real está en `npm run test:integration` y `npx playwright test e2e/specs/shared-validation.spec.ts`. |
 | 3. Actualización optimista con reversión y aviso si el servidor falla | `useUpdateProduct` escribe el cambio, guarda snapshot y restaura si el PATCH falla. El aviso es `No se pudo actualizar el producto. Se restauraron los valores anteriores.` | [frontend/src/features/products/use-products.ts](frontend/src/features/products/use-products.ts), [frontend/src/features/demo/DemoToolsControl.tsx](frontend/src/features/demo/DemoToolsControl.tsx) | Ver [Actualización optimista y rollback](#actualización-optimista-y-rollback). Pruebas: `npm run test -w frontend -- src/pages/optimistic-updates.spec.tsx` y `npx playwright test e2e/specs/optimistic-update.spec.ts` |
 | 4. Filtros y página del listado en la URL | `useProductFilters` lee y escribe `search`, `category_uuid`, `margin_status`, `sort_by`, `sort_order`, `page` y `limit`. | [frontend/src/features/products/use-product-filters.ts](frontend/src/features/products/use-product-filters.ts) | Abrir `/products?search=yerba&category_uuid=11111111-1111-4111-8111-111111111101`. Pruebas: `npm run test -w frontend -- src/pages/product-url-sync.spec.tsx` y `npx playwright test e2e/specs/filters-url.spec.ts` |
 | 5. Búsqueda o filtro que descarta respuestas viejas | Query key por filtros, `AbortSignal` y descarte aunque la respuesta vieja llegue después. | [frontend/src/features/products/use-products.ts](frontend/src/features/products/use-products.ts), [frontend/src/pages/stale-search-responses.spec.tsx](frontend/src/pages/stale-search-responses.spec.tsx) | `npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx`. La prueba `keeps the latest search results when an older response arrives later` resuelve las respuestas en orden inverso e ignora `AbortSignal`. |
@@ -327,7 +340,8 @@ Reiniciá `npm run dev`. En el encabezado aparece **Modo demo**. En producción 
 6. Aproximadamente 1,5 s después, la API responde 500 y no escribe en PostgreSQL.
 7. Vuelven el precio y los indicadores anteriores, con **Valores restaurados**.
 8. Aparece el aviso `No se pudo actualizar el producto. Se restauraron los valores anteriores.`
-9. Recargá la página: el producto conserva los valores originales.
+9. El formulario de edición queda abierto con los valores que intentaste guardar, para reintentar. El listado ya muestra los valores restaurados.
+10. Recargá la página: el producto conserva los valores originales.
 
 También se puede provocar con la API, si `ENABLE_DEMO_FAILURES=true`:
 
@@ -387,12 +401,19 @@ npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx
 
 ### Requisitos previos
 
+`npm test` y `npm run test:unit` no necesitan la API, el frontend ni Docker. Usan el paquete compartido, pruebas unitarias del backend y pruebas de componentes del frontend con una API simulada.
+
+Para integración y E2E:
+
 - Dependencias instaladas.
 - Docker en ejecución.
-- `backend/.env.test` creado a partir de [backend/.env.test.example](backend/.env.test.example), para integración.
-- Chromium de Playwright: `npx playwright install chromium`.
+- Chromium de Playwright, solo para E2E: `npx playwright install chromium`.
 
-Las pruebas de integración usan `marginok_test`. Las E2E usan `marginok_e2e`, API en `3001` y frontend en `5174`. Ninguna de las dos escribe en la base de desarrollo `marginok`.
+`npm run test:integration` levanta PostgreSQL si hace falta, crea `backend/.env.test` a partir de [backend/.env.test.example](backend/.env.test.example) cuando no existe, prepara `marginok_test` y ejecuta las pruebas HTTP. No hace falta tener `npm run dev` en marcha.
+
+`npm run test:e2e` levanta PostgreSQL si hace falta, prepara `marginok_e2e`, inicia la API en `3001` y el frontend en `5174`. No reutiliza los servidores de `npm run dev`.
+
+Las pruebas de integración usan `marginok_test`. Las E2E usan `marginok_e2e`. Ninguna de las dos escribe en la base de desarrollo `marginok`.
 
 ### Comandos
 

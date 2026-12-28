@@ -1,7 +1,6 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: marginok-postgres
     restart: unless-stopped
     ports:
       - '${POSTGRES_PORT:-5434}:5432'

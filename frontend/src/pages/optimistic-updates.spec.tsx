@@ -158,6 +158,43 @@ describe("optimistic product updates", () => {
     expect(within(retryDialog).getByLabelText("Nombre del producto")).toHaveValue(
       "Nombre que no se persistió",
     );
+    expect(
+      within(retryDialog).getByText(
+        "El servidor no pudo completar la operación.",
+      ),
+    ).toBeInTheDocument();
+
+    const table = await screen.findByRole("table", { name: "Listado de productos" });
+    expect(normalizeText(table.textContent ?? "")).toContain(
+      normalizeText(formatMoney(YERBA.sale_price)),
+    );
+    expect(normalizeText(table.textContent ?? "")).toContain(
+      normalizeText(formatMoney(YERBA.profit)),
+    );
+    expect(normalizeText(table.textContent ?? "")).toContain(
+      normalizeText(formatPercent(YERBA.current_margin)),
+    );
+
+    await user.keyboard("{Escape}");
+    expect(
+      await screen.findByRole("dialog", { name: "Cambios sin guardar" }),
+    ).toBeInTheDocument();
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Cambios sin guardar" })).getByRole(
+        "button",
+        { name: "Cancelar" },
+      ),
+    );
+
+    await user.click(
+      within(retryDialog).getByRole("button", { name: "Guardar cambios" }),
+    );
+    expect(
+      await screen.findByText("Producto actualizado correctamente."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: "Editar producto" }),
+    ).not.toBeInTheDocument();
   });
 
   it("rolls back after HTTP 409 and preserves the backend message", async () => {

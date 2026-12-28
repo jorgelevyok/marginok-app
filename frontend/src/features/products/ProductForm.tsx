@@ -13,6 +13,7 @@ import { ProductFinancialPreview } from "./ProductFinancialPreview";
 import {
   EMPTY_PRODUCT_FORM_VALUES,
   getDirtyProductPatch,
+  normalizeProductFormValues,
   previewProductMetrics,
   productToFormValues,
   type ProductFormValues,
@@ -24,6 +25,7 @@ interface ProductFormProps {
   formId: string;
   categories: readonly Category[];
   product?: Product;
+  initialValues?: ProductFormValues;
   submitting?: boolean;
   serverError?: string | null;
   onCreate?: (input: CreateProduct) => Promise<void>;
@@ -44,16 +46,18 @@ export function ProductForm({
   formId,
   categories,
   product,
+  initialValues,
   submitting = false,
   serverError = null,
   onCreate,
   onUpdate,
   onDirtyChange,
 }: ProductFormProps) {
-  const defaultValues = useMemo(
+  const baselineValues = useMemo(
     () => (product ? productToFormValues(product) : EMPTY_PRODUCT_FORM_VALUES),
     [product],
   );
+  const defaultValues = initialValues ?? baselineValues;
 
   const {
     register,
@@ -75,15 +79,21 @@ export function ProductForm({
   });
 
   const values = useWatch({ control, defaultValue: defaultValues });
+  const currentValues = normalizeProductFormValues(values, defaultValues);
   const metrics = previewProductMetrics({
-    cost: values.cost ?? "",
-    sale_price: values.sale_price ?? "",
-    target_margin: values.target_margin ?? "",
+    cost: currentValues.cost,
+    sale_price: currentValues.sale_price,
+    target_margin: currentValues.target_margin,
   });
+  const hasUnsavedChanges =
+    mode === "edit"
+      ? Object.keys(getDirtyProductPatch(currentValues, baselineValues)).length >
+        0
+      : isDirty;
 
   useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
+    onDirtyChange?.(hasUnsavedChanges);
+  }, [hasUnsavedChanges, onDirtyChange]);
 
   useEffect(() => {
     if (!serverError) {
@@ -154,17 +164,7 @@ export function ProductForm({
 
   const submitEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const patch = getDirtyProductPatch(
-      {
-        name: values.name ?? "",
-        sku: values.sku ?? "",
-        category_uuid: values.category_uuid ?? "",
-        cost: values.cost ?? "",
-        sale_price: values.sale_price ?? "",
-        target_margin: values.target_margin ?? "",
-      },
-      defaultValues,
-    );
+    const patch = getDirtyProductPatch(currentValues, baselineValues);
     const result = updateProductSchema.safeParse(patch);
 
     if (!result.success) {

@@ -37,6 +37,10 @@ La documentación se genera a partir de los controladores NestJS. Los cuerpos, p
 
 Las pruebas de integración usan una base exclusiva, `marginok_test`, en el mismo PostgreSQL de Docker. Nunca deben apuntar a `marginok`.
 
+Desde la raíz, `npm run test:integration` levanta PostgreSQL si hace falta, crea `backend/.env.test` a partir de `.env.test.example` cuando no existe, prepara `marginok_test` y ejecuta las pruebas. Docker tiene que estar en ejecución. No hace falta tener la API de desarrollo levantada.
+
+Si preferís preparar la base a mano:
+
 1. Copiar `backend/.env.test.example` a `backend/.env.test`.
 2. Levantar PostgreSQL:
 

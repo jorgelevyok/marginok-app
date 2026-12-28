@@ -3,6 +3,25 @@ import { resolve } from "node:path";
 import { DEVELOPMENT_DATABASE_NAME, E2E_DATABASE_NAME } from "./env";
 
 const backendDir = resolve(process.cwd(), "backend");
+const rootDir = process.cwd();
+
+export function ensurePostgresRunning(): void {
+  const result = spawnSync(
+    "docker",
+    ["compose", "up", "-d", "--wait", "--wait-timeout", "60"],
+    {
+      cwd: rootDir,
+      encoding: "utf8",
+      shell: process.platform === "win32",
+    },
+  );
+
+  if (result.status !== 0) {
+    throw new Error(
+      `No se pudo levantar PostgreSQL: ${result.stderr || result.stdout}`,
+    );
+  }
+}
 
 export function resetE2eDatabase(options: { emptyProducts?: boolean } = {}): void {
   const args = ["dist/database/prepare-e2e-database.js", "--reset"];
@@ -31,8 +50,10 @@ export function readDevelopmentDatabaseFingerprint(): string {
   const result = spawnSync(
     "docker",
     [
+      "compose",
       "exec",
-      "marginok-postgres",
+      "-T",
+      "postgres",
       "psql",
       "-U",
       "marginok",
@@ -41,7 +62,11 @@ export function readDevelopmentDatabaseFingerprint(): string {
       "-tAc",
       "SELECT COUNT(*)::text || ':' || COALESCE(md5(string_agg(uuid::text || cost::text || sale_price::text || target_margin::text, ',' ORDER BY uuid)), 'empty') FROM products",
     ],
-    { encoding: "utf8" },
+    {
+      cwd: rootDir,
+      encoding: "utf8",
+      shell: process.platform === "win32",
+    },
   );
 
   if (result.status !== 0) {

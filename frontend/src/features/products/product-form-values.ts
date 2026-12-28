@@ -40,6 +40,36 @@ export function productToFormValues(product: Product): ProductFormValues {
   };
 }
 
+export function applyProductPatchToFormValues(
+  product: Product,
+  input: UpdateProduct,
+): ProductFormValues {
+  const values = productToFormValues(product);
+
+  return {
+    name: input.name ?? values.name,
+    sku: input.sku ?? values.sku,
+    category_uuid: input.category_uuid ?? values.category_uuid,
+    cost: input.cost ?? values.cost,
+    sale_price: input.sale_price ?? values.sale_price,
+    target_margin: input.target_margin ?? values.target_margin,
+  };
+}
+
+export function normalizeProductFormValues(
+  values: Partial<ProductFormValues>,
+  fallback: ProductFormValues,
+): ProductFormValues {
+  return {
+    name: values.name ?? fallback.name,
+    sku: values.sku ?? fallback.sku,
+    category_uuid: values.category_uuid ?? fallback.category_uuid,
+    cost: values.cost ?? fallback.cost,
+    sale_price: values.sale_price ?? fallback.sale_price,
+    target_margin: values.target_margin ?? fallback.target_margin,
+  };
+}
+
 export function getDirtyProductPatch(
   values: ProductFormValues,
   defaults: ProductFormValues,
