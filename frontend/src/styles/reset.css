@@ -10,6 +10,11 @@ body,
   min-height: 100%;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 html {
   color-scheme: light;
   scroll-padding-top: calc(var(--header-height) + var(--space-4));
@@ -22,12 +27,19 @@ body {
   line-height: var(--leading-normal);
   color: var(--color-text);
   background: var(--color-bg);
+  font-variant-numeric: tabular-nums;
 }
 
 img,
 svg {
   display: block;
   max-width: 100%;
+}
+
+button svg,
+a svg {
+  display: inline-block;
+  flex: 0 0 auto;
 }
 
 button,

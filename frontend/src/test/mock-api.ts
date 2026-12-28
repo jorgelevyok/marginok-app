@@ -39,6 +39,7 @@ type PatchHold = {
 };
 
 let patchHold: PatchHold | null = null;
+let pendingCreateHold: PatchHold | null = null;
 let detailHold: PatchHold | null = null;
 let dashboardHold: PatchHold | null = null;
 let patchFailure: {
@@ -283,6 +284,12 @@ async function mockTransport(config: HttpRequestConfig): Promise<HttpResponse> {
   }
 
   if (config.method === "POST" && config.path === "/products") {
+    if (pendingCreateHold) {
+      const hold = pendingCreateHold;
+      pendingCreateHold = null;
+      await hold.promise;
+    }
+
     return createProduct(config.body);
   }
 
@@ -418,6 +425,12 @@ function createHold(): {
       resolveHold();
     },
   };
+}
+
+export function holdNextCreate(): { release: () => void } {
+  const created = createHold();
+  pendingCreateHold = created.hold;
+  return { release: created.release };
 }
 
 export function holdNextProductDetail(): { release: () => void } {
@@ -565,6 +578,7 @@ export function getAbortedProductListSearches(): string[] {
 export function resetMockApi(): void {
   catalog = createCatalog();
   patchHold = null;
+  pendingCreateHold = null;
   detailHold = null;
   dashboardHold = null;
   patchFailure = null;

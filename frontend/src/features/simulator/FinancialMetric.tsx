@@ -5,19 +5,21 @@ interface FinancialMetricProps {
   label: string;
   value: string | null;
   kind?: "money" | "percent";
+  featured?: boolean;
 }
 
 export function FinancialMetric({
   label,
   value,
   kind = "money",
+  featured = false,
 }: FinancialMetricProps) {
   const display =
     kind === "percent" ? formatPercent(value) : formatMoney(value);
   const negative = value !== null && Number(value) < 0;
 
   return (
-    <div className={styles.metric}>
+    <div className={featured ? styles.suggested : styles.metric}>
       <dt>{label}</dt>
       <dd className={negative ? styles.negative : undefined}>{display}</dd>
     </div>

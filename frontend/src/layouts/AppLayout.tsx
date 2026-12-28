@@ -10,7 +10,7 @@ import {
 import { NAV_ITEMS, getNavItem } from "../config/navigation";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { cn } from "../lib/cn";
-import { DemoFailureControl } from "../features/demo/DemoFailureControl";
+import { DemoToolsControl } from "../features/demo/DemoToolsControl";
 import { Logo } from "./Logo";
 import styles from "./AppLayout.module.css";
 
@@ -110,32 +110,34 @@ export function AppLayout() {
         className={cn(styles.sidebar, isMobileNavOpen && styles.sidebarOpen)}
         inert={!isDesktop && !isMobileNavOpen ? true : undefined}
       >
-        <div className={styles.sidebarHeader}>
-          <Logo onClick={() => setMobileOpen(false)} />
-          {!isDesktop ? (
-            <IconButton label="Cerrar menú" icon={X} onClick={closeMobileNav} />
-          ) : null}
+        <div className={styles.sidebarInner}>
+          <div className={styles.sidebarHeader}>
+            <Logo onClick={() => setMobileOpen(false)} />
+            {!isDesktop ? (
+              <IconButton label="Cerrar menú" icon={X} onClick={closeMobileNav} />
+            ) : null}
+          </div>
+
+          <nav className={styles.nav} aria-label="Principal">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    cn(styles.navLink, isActive && styles.navLinkActive)
+                  }
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              );
+            })}
+          </nav>
         </div>
-
-        <nav className={styles.nav} aria-label="Principal">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  cn(styles.navLink, isActive && styles.navLinkActive)
-                }
-                onClick={() => setMobileOpen(false)}
-              >
-                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-                {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
       </aside>
 
       <div className={styles.mainColumn}>
@@ -159,14 +161,12 @@ export function AppLayout() {
           </div>
 
           <div className={styles.headerEnd}>
-            <DemoFailureControl />
-            <Tooltip content="Ayuda de navegación">
-              <IconButton
-                label="Ayuda de navegación"
-                icon={CircleHelp}
-                onClick={() => setHelpOpen(true)}
-              />
-            </Tooltip>
+            <DemoToolsControl />
+            <IconButton
+              label="Ayuda de navegación"
+              icon={CircleHelp}
+              onClick={() => setHelpOpen(true)}
+            />
           </div>
         </header>
 
@@ -185,10 +185,38 @@ export function AppLayout() {
           </Button>
         }
       >
-        <p>
-          Usá Resumen para ver el estado general, Productos para costos y
-          márgenes, y Simulador para estimar el impacto de un aumento de costos.
-        </p>
+        <div className={styles.help}>
+          <p>
+            MargenOK tiene tres pantallas. En escritorio, usá el menú de la
+            izquierda para pasar de una a otra. En el celular, abrí ese menú
+            con el botón de las tres líneas.
+          </p>
+          <ul className={styles.helpList}>
+            <li>
+              <strong>Resumen.</strong> Muestra el estado general del comercio:
+              cuántos productos hay, el margen promedio, cuántos están por
+              debajo del margen deseado y la ganancia bruta promedio. También
+              lista los productos que conviene revisar.
+            </li>
+            <li>
+              <strong>Productos.</strong> Es el catálogo. Podés buscar por
+              nombre o SKU, filtrar, crear, editar o eliminar productos. En
+              cada fila ves costo, precio de venta, margen actual, margen
+              deseado y el precio sugerido para alcanzar el objetivo.
+            </li>
+            <li>
+              <strong>Simulador.</strong> Elegí un producto y estimá qué pasa
+              si aumenta el costo. Sirve para comparar el margen actual con el
+              resultado simulado y el precio sugerido. Los cambios no se
+              guardan hasta que confirmás y aplicás los nuevos valores. No es
+              una predicción oficial de inflación.
+            </li>
+          </ul>
+          <p>
+            Los importes son valores unitarios de cada producto. No representan
+            ventas ni la ganancia real del comercio.
+          </p>
+        </div>
       </Modal>
     </div>
   );

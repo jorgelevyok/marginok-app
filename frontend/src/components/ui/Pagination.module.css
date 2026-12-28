@@ -1,14 +1,16 @@
 .pagination {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .summary {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .controls {
@@ -25,6 +27,15 @@
   gap: var(--space-1);
 }
 
+.pageButton {
+  min-width: 36px;
+  padding-inline: var(--space-2);
+}
+
+.navButton {
+  min-width: 108px;
+}
+
 .ellipsis {
   min-width: 24px;
   text-align: center;
@@ -36,5 +47,13 @@
   .controls,
   .pages {
     width: 100%;
+  }
+
+  .pagination {
+    align-items: stretch;
+  }
+
+  .controls {
+    justify-content: space-between;
   }
 }

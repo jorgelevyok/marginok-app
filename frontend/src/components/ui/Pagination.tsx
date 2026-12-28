@@ -70,6 +70,7 @@ export function Pagination({
           <Button
             variant="secondary"
             size="sm"
+            className={styles.navButton}
             onClick={() => onPageChange(page - 1)}
             disabled={page <= 1 || totalPages === 0}
             aria-label="Página anterior"
@@ -88,6 +89,7 @@ export function Pagination({
                 key={item}
                 variant={item === page ? "primary" : "secondary"}
                 size="sm"
+                className={styles.pageButton}
                 onClick={() => onPageChange(item)}
                 aria-current={item === page ? "page" : undefined}
                 aria-label={`Página ${item}`}
@@ -101,6 +103,7 @@ export function Pagination({
           <Button
             variant="secondary"
             size="sm"
+            className={styles.navButton}
             onClick={() => onPageChange(page + 1)}
             disabled={totalPages === 0 || page >= totalPages}
             aria-label="Página siguiente"

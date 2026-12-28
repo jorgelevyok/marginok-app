@@ -39,6 +39,7 @@ export function SimulationResults({
         <FinancialMetric
           label="Precio de venta sugerido"
           value={simulation.suggestedPrice}
+          featured
         />
         <FinancialMetric
           label="Ganancia bruta actual"

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { AppRoutes } from "../app/App";
@@ -7,6 +7,7 @@ import { CATEGORY_FIXTURES, PRODUCT_FIXTURES } from "../fixtures/catalog";
 import { HttpError } from "../api/http-error";
 import { setHttpTransport } from "../api/http-client";
 import {
+  holdNextCreate,
   holdNextDashboard,
   holdNextPatch,
   holdNextProductDetail,
@@ -55,6 +56,7 @@ describe("interface states", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(ACEITE.name)).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "Listado de productos" })).toBeInTheDocument();
+    expect(screen.getAllByText("Actualizando productos...").length).toBeGreaterThan(0);
 
     hold.release();
     expect(await screen.findByText(YERBA.name)).toBeInTheDocument();
@@ -147,6 +149,31 @@ describe("interface states", () => {
       "href",
       "/products",
     );
+  });
+
+  it("shows a loader while creating a product", async () => {
+    const user = userEvent.setup();
+    renderWithRouter(<AppRoutes />, "/products");
+    await user.click(await screen.findByRole("button", { name: "Nuevo producto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Nuevo producto" });
+    const form = within(dialog);
+    await user.type(form.getByLabelText("Nombre del producto"), "Galletitas loader");
+    await user.type(form.getByLabelText("SKU"), "ALM-GAL-LOAD-TEST");
+    await user.selectOptions(form.getByLabelText("Categoría"), CATEGORY_FIXTURES[0].uuid);
+    await user.type(form.getByLabelText("Costo unitario"), "100");
+    await user.type(form.getByLabelText("Precio de venta"), "150");
+    await user.type(form.getByLabelText("Margen deseado"), "25");
+
+    const hold = holdNextCreate();
+    await user.click(form.getByRole("button", { name: "Crear producto" }));
+
+    expect((await screen.findAllByLabelText("Creando producto...")).length).toBeGreaterThan(0);
+    expect(dialog).toBeInTheDocument();
+
+    hold.release();
+    expect(
+      await screen.findByText("Producto creado correctamente."),
+    ).toBeInTheDocument();
   });
 
   it("shows product detail loading before the edit form", async () => {

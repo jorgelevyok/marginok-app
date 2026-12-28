@@ -7,6 +7,7 @@ import {
   expectSuccessToast,
   openProducts,
   productRow,
+  enableDemoUpdateFailure,
   waitForProductTable,
 } from "../helpers/ui";
 
@@ -72,7 +73,7 @@ test.describe("Actualización optimista", () => {
   }) => {
     await openProducts(page, ACEITE.sku);
     await waitForProductTable(page);
-    await page.getByLabel("Herramienta de demostración: Simular error en la próxima actualización").check();
+    await enableDemoUpdateFailure(page);
 
     await page.getByRole("button", { name: `Editar ${ACEITE.name}` }).click();
     const dialog = page.getByRole("dialog", { name: "Editar producto" });

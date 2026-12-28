@@ -34,7 +34,7 @@ export function Button({
       {...props}
     >
       {loading ? <Spinner size="sm" label="Procesando" /> : null}
-      <span>{children}</span>
+      <span className={styles.label}>{children}</span>
     </button>
   );
 }

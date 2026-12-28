@@ -5,6 +5,7 @@ import type { SimulateProduct, UpdateProduct } from "@marginok/shared";
 import type { Product, ProductSimulation } from "../../api/contracts";
 import { getErrorMessage, isAbortError } from "../../api/http-error";
 import {
+  BusyIndicator,
   Button,
   Card,
   EmptyState,
@@ -227,12 +228,8 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
       />
       <p className={styles.note}>
         Esta pantalla simula un aumento estimado del costo del producto. No es
-        una predicción oficial de inflación y no consulta fuentes externas.
-      </p>
-      <p className={styles.note}>
-        La vista previa usa las funciones financieras compartidas. El resultado
-        confirmado proviene del servidor y no modifica el producto hasta que
-        apliques los nuevos valores.
+        una predicción oficial de inflación. Los cambios solamente se guardan
+        cuando confirmás y aplicás los nuevos valores.
       </p>
 
       {productsQuery.isPending ||
@@ -279,131 +276,155 @@ export function SimulatorView({ initialProductUuid }: SimulatorViewProps) {
 
       {productsQuery.isSuccess && products.length > 0 ? (
         <>
-          <Card title="Producto">
-            <ProductSelector
-              products={products}
-              search={search}
-              selectedUuid={selectedUuid}
-              onSearchChange={setSearch}
-              onSelect={selectProduct}
-            />
-          </Card>
-
+          {productsQuery.isFetching ? (
+            <BusyIndicator label="Actualizando productos..." />
+          ) : null}
           {!selectedProduct ? (
-            <EmptyState
-              icon={Calculator}
-              title="Ningún producto seleccionado"
-              description="Elegí un producto para ver su situación actual y simular un aumento de costo."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    document.getElementById("simulator-product")?.focus();
-                  }}
-                >
-                  Seleccionar producto
-                </Button>
-              }
-            />
-          ) : (
             <>
-              <Card title="Situación actual">
-                <dl className={styles.currentGrid}>
-                  <div>
-                    <dt>Producto</dt>
-                    <dd>{selectedProduct.name}</dd>
-                  </div>
-                  <div>
-                    <dt>SKU</dt>
-                    <dd>{selectedProduct.sku}</dd>
-                  </div>
-                  <div>
-                    <dt>Categoría</dt>
-                    <dd>{selectedProduct.category.name}</dd>
-                  </div>
-                  <div>
-                    <dt>Costo unitario</dt>
-                    <dd>{formatMoney(selectedProduct.cost)}</dd>
-                  </div>
-                  <div>
-                    <dt>Precio de venta</dt>
-                    <dd>{formatMoney(selectedProduct.sale_price)}</dd>
-                  </div>
-                  <div>
-                    <dt>Margen deseado</dt>
-                    <dd>{formatPercent(selectedProduct.target_margin)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ganancia bruta</dt>
-                    <dd>{formatMoney(selectedProduct.profit)}</dd>
-                  </div>
-                  <div>
-                    <dt>Margen actual</dt>
-                    <dd>{formatPercent(selectedProduct.current_margin)}</dd>
-                  </div>
-                </dl>
-                <SimulatorUpdateStatus product={selectedProduct} />
-              </Card>
-
-              <Card title="Parámetros de la simulación">
-                <SimulationForm
-                  values={formValues}
-                  showErrors={simulationAttempted}
-                  onChange={(values) => {
-                    setFormValues(values);
-                    setSimulationError(null);
-                  }}
-                  onReset={resetParameters}
+              <Card title="Producto" className={styles.selectorCard}>
+                <ProductSelector
+                  products={products}
+                  search={search}
+                  selectedUuid={selectedUuid}
+                  onSearchChange={setSearch}
+                  onSelect={selectProduct}
                 />
+              </Card>
+              <EmptyState
+                icon={Calculator}
+                title="Ningún producto seleccionado"
+                description="Elegí un producto para ver su situación actual y simular un aumento de costo."
+                action={
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      document.getElementById("simulator-product")?.focus();
+                    }}
+                  >
+                    Seleccionar producto
+                  </Button>
+                }
+              />
+            </>
+          ) : (
+            <div className={styles.workspace}>
+              <div className={styles.column}>
+                <Card title="Producto">
+                  <ProductSelector
+                    products={products}
+                    search={search}
+                    selectedUuid={selectedUuid}
+                    onSearchChange={setSearch}
+                    onSelect={selectProduct}
+                  />
+                </Card>
+
+                <Card title="Situación actual">
+                  <dl className={styles.currentGrid}>
+                    <div>
+                      <dt>Producto</dt>
+                      <dd>{selectedProduct.name}</dd>
+                    </div>
+                    <div>
+                      <dt>SKU</dt>
+                      <dd>{selectedProduct.sku}</dd>
+                    </div>
+                    <div>
+                      <dt>Categoría</dt>
+                      <dd>{selectedProduct.category.name}</dd>
+                    </div>
+                    <div>
+                      <dt>Costo unitario</dt>
+                      <dd>{formatMoney(selectedProduct.cost)}</dd>
+                    </div>
+                    <div>
+                      <dt>Precio de venta</dt>
+                      <dd>{formatMoney(selectedProduct.sale_price)}</dd>
+                    </div>
+                    <div>
+                      <dt>Margen deseado</dt>
+                      <dd>{formatPercent(selectedProduct.target_margin)}</dd>
+                    </div>
+                    <div>
+                      <dt>Ganancia bruta</dt>
+                      <dd>{formatMoney(selectedProduct.profit)}</dd>
+                    </div>
+                    <div>
+                      <dt>Margen actual</dt>
+                      <dd>{formatPercent(selectedProduct.current_margin)}</dd>
+                    </div>
+                  </dl>
+                  <SimulatorUpdateStatus product={selectedProduct} />
+                </Card>
+
+                <Card title="Parámetros de la simulación">
+                  <SimulationForm
+                    values={formValues}
+                    showErrors={simulationAttempted}
+                    onChange={(values) => {
+                      setFormValues(values);
+                      setSimulationError(null);
+                    }}
+                  />
+                  <div className={styles.actions}>
+                    <Button
+                      variant="secondary"
+                      onClick={resetParameters}
+                    >
+                      Restablecer parámetros
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        void handleConfirmSimulation();
+                      }}
+                      disabled={simulateMutation.isPending}
+                      loading={simulateMutation.isPending}
+                    >
+                      Confirmar simulación
+                    </Button>
+                  </div>
+                  {simulationError ? (
+                    <p className={styles.note} role="alert">
+                      {simulationError}
+                    </p>
+                  ) : null}
+                  {confirmed && !confirmedMatches ? (
+                    <p className={styles.note} role="status">
+                      Los parámetros cambiaron. Confirmá de nuevo la simulación
+                      antes de aplicar los valores.
+                    </p>
+                  ) : null}
+                </Card>
+              </div>
+
+              <div className={styles.column}>
+                <Card title="Resultados">
+                  <SimulationResults
+                    simulation={confirmedView ?? preview}
+                    invalid={!parsed.success && formValues.inflation_percentage !== ""}
+                  />
+                </Card>
+
+                {preview ? (
+                  <Card title="Comparación financiera">
+                    <FinancialComparison simulation={confirmedView ?? preview} />
+                  </Card>
+                ) : null}
+
                 <div className={styles.actions}>
                   <Button
-                    onClick={() => {
-                      void handleConfirmSimulation();
-                    }}
-                    disabled={simulateMutation.isPending}
-                    loading={simulateMutation.isPending}
+                    onClick={() => setApplyOpen(true)}
+                    disabled={
+                      !confirmedMatches ||
+                      isProductUpdatePending(selectedProduct.uuid)
+                    }
+                    loading={isProductUpdatePending(selectedProduct.uuid)}
                   >
-                    Confirmar simulación
+                    Aplicar nuevos valores
                   </Button>
                 </div>
-                {simulationError ? (
-                  <p className={styles.note} role="alert">
-                    {simulationError}
-                  </p>
-                ) : null}
-                {confirmed && !confirmedMatches ? (
-                  <p className={styles.note} role="status">
-                    Los parámetros cambiaron. Confirmá de nuevo la simulación
-                    antes de aplicar los valores.
-                  </p>
-                ) : null}
-              </Card>
-
-              <Card title="Resultados">
-                <SimulationResults
-                  simulation={confirmedView ?? preview}
-                  invalid={!parsed.success && formValues.inflation_percentage !== ""}
-                />
-              </Card>
-
-              {preview ? (
-                <Card title="Comparación financiera">
-                  <FinancialComparison simulation={confirmedView ?? preview} />
-                </Card>
-              ) : null}
-
-              <div className={styles.actions}>
-                <Button
-                  onClick={() => setApplyOpen(true)}
-                  disabled={
-                    !confirmedMatches ||
-                    isProductUpdatePending(selectedProduct.uuid)
-                  }
-                >
-                  Aplicar nuevos valores
-                </Button>
               </div>
-            </>
+            </div>
           )}
         </>
       ) : null}

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { LayoutDashboard } from "lucide-react";
 import {
+  BusyIndicator,
   Button,
   Card,
   EmptyState,
@@ -14,8 +15,29 @@ import { formatMoney, formatPercent } from "../../lib/format";
 import { MARGIN_STATUS_LABELS } from "../../lib/margin-status";
 import { MarginBadge } from "../products/MarginBadge";
 import { getProductMarginStatus } from "../../lib/margin-status";
+import type { MarginStatus } from "../../lib/margin-status";
 import { useDashboardQuery } from "./use-dashboard";
 import styles from "./DashboardView.module.css";
+
+const DISTRIBUTION_FILL: Record<MarginStatus, string> = {
+  meets: styles.fillMeets,
+  below: styles.fillBelow,
+  negative: styles.fillNegative,
+  undefined: styles.fillUndefined,
+};
+
+function categoryBarWidth(margin: string | null): number {
+  if (margin === null) {
+    return 0;
+  }
+
+  const value = Number(margin);
+  if (!Number.isFinite(value)) {
+    return 0;
+  }
+
+  return Math.min(100, Math.abs(value));
+}
 
 export function DashboardView() {
   const dashboardQuery = useDashboardQuery();
@@ -32,10 +54,10 @@ export function DashboardView() {
         />
         <LoadingState label="Cargando resumen">
           <div className={styles.metrics}>
-            <Skeleton height="88px" />
-            <Skeleton height="88px" />
-            <Skeleton height="88px" />
-            <Skeleton height="88px" />
+            <Skeleton height="112px" />
+            <Skeleton height="112px" />
+            <Skeleton height="112px" />
+            <Skeleton height="112px" />
           </div>
         </LoadingState>
       </div>
@@ -70,10 +92,6 @@ export function DashboardView() {
   }
 
   const summary = dashboardQuery.data;
-  const maxCategoryMargin = Math.max(
-    ...summary.categories.map((item) => Number(item.average_margin ?? 0)),
-    1,
-  );
 
   return (
     <div className={styles.page}>
@@ -93,7 +111,7 @@ export function DashboardView() {
       </p>
 
       {dashboardQuery.isFetching ? (
-        <p className={styles.note}>Actualizando indicadores...</p>
+        <BusyIndicator label="Actualizando indicadores..." />
       ) : null}
 
       {summary.total_products === 0 ? (
@@ -108,7 +126,10 @@ export function DashboardView() {
           }
         />
       ) : (
-        <div aria-busy={dashboardQuery.isFetching || undefined}>
+        <div
+          className={styles.stack}
+          aria-busy={dashboardQuery.isFetching || undefined}
+        >
           <section className={styles.metrics} aria-label="Indicadores principales">
             <article className={styles.metric}>
               <h2>Total de productos</h2>
@@ -135,11 +156,11 @@ export function DashboardView() {
                   <li key={item.status}>
                     <div className={styles.barLabel}>
                       <MarginBadge status={item.status} />
-                      <span>{item.count}</span>
+                      <span className={styles.barValue}>{item.count}</span>
                     </div>
                     <div className={styles.track} aria-hidden="true">
                       <span
-                        className={styles.fill}
+                        className={DISTRIBUTION_FILL[item.status]}
                         style={{
                           width: `${
                             summary.total_products === 0
@@ -158,28 +179,37 @@ export function DashboardView() {
             </Card>
 
             <Card title="Margen promedio por categoría">
+              <p className={styles.scaleNote}>Escala porcentual de 0% a 100%.</p>
               <ul className={styles.bars}>
-                {summary.categories.map((item) => (
-                  <li key={item.uuid}>
-                    <div className={styles.barLabel}>
-                      <span>{item.name}</span>
-                      <span>{formatPercent(item.average_margin)}</span>
-                    </div>
-                    <div className={styles.track} aria-hidden="true">
-                      <span
-                        className={styles.fill}
-                        style={{
-                          width: `${
-                            item.average_margin === null
-                              ? 0
-                              : (Number(item.average_margin) / maxCategoryMargin) *
-                                100
-                          }%`,
-                        }}
-                      />
-                    </div>
-                  </li>
-                ))}
+                {summary.categories.map((item) => {
+                  const marginValue =
+                    item.average_margin === null
+                      ? null
+                      : Number(item.average_margin);
+                  const negative =
+                    marginValue !== null &&
+                    Number.isFinite(marginValue) &&
+                    marginValue < 0;
+
+                  return (
+                    <li key={item.uuid}>
+                      <div className={styles.barLabel}>
+                        <span>{item.name}</span>
+                        <span className={styles.barValue}>
+                          {formatPercent(item.average_margin)}
+                        </span>
+                      </div>
+                      <div className={styles.track} aria-hidden="true">
+                        <span
+                          className={negative ? styles.fillNegative : styles.fill}
+                          style={{
+                            width: `${categoryBarWidth(item.average_margin)}%`,
+                          }}
+                        />
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
           </div>
@@ -190,19 +220,28 @@ export function DashboardView() {
                 Todos los productos con margen definido cumplen el objetivo.
               </p>
             ) : (
-              <ul className={styles.reviewList}>
-                {summary.review_products.map((product) => (
-                  <li key={product.uuid}>
-                    <div>
-                      <strong>{product.name}</strong>
-                      <p>
-                        {product.sku} · {formatPercent(product.current_margin)}
-                      </p>
-                    </div>
-                    <MarginBadge status={getProductMarginStatus(product)} />
-                  </li>
-                ))}
-              </ul>
+              <>
+                <div className={styles.reviewHeader} aria-hidden="true">
+                  <span>Producto</span>
+                  <span>SKU</span>
+                  <span>Margen actual</span>
+                  <span>Estado del margen</span>
+                </div>
+                <ul className={styles.reviewList}>
+                  {summary.review_products.map((product) => (
+                    <li key={product.uuid} className={styles.reviewRow}>
+                      <strong className={styles.reviewName}>{product.name}</strong>
+                      <span className={styles.reviewSku}>{product.sku}</span>
+                      <span className={styles.reviewMargin}>
+                        {formatPercent(product.current_margin)}
+                      </span>
+                      <span className={styles.reviewStatus}>
+                        <MarginBadge status={getProductMarginStatus(product)} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Card>
         </div>

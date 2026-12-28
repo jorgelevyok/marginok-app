@@ -1,6 +1,6 @@
 import type { ProductSortBy, ProductSortOrder } from "@marginok/shared";
 import type { Category } from "../../api/contracts";
-import { Button, Input, Select } from "../../components/ui";
+import { BusyIndicator, Button, Input, Select } from "../../components/ui";
 import type { MarginStatusFilter } from "../../lib/margin-status";
 import type { ProductQuery } from "./query-products";
 import styles from "./ProductToolbar.module.css";
@@ -12,6 +12,8 @@ interface ProductToolbarProps {
   onQueryChange: (patch: Partial<ProductQuery>) => void;
   onSearchChange: (search: string) => void;
   onClear: () => void;
+  busy?: boolean;
+  busyLabel?: string;
 }
 
 const SORT_OPTIONS: Array<{ value: ProductSortBy; label: string }> = [
@@ -43,6 +45,8 @@ export function ProductToolbar({
   onQueryChange,
   onSearchChange,
   onClear,
+  busy = false,
+  busyLabel = "Actualizando productos...",
 }: ProductToolbarProps) {
   const hasFilters =
     query.search.length > 0 ||
@@ -111,9 +115,12 @@ export function ProductToolbar({
       </div>
 
       <div className={styles.meta}>
-        <p className={styles.count} aria-live="polite" aria-atomic="true">
-          {resultCount === 1 ? "1 producto" : `${resultCount} productos`}
-        </p>
+        <div className={styles.metaStart}>
+          <p className={styles.count} aria-live="polite" aria-atomic="true">
+            {resultCount === 1 ? "1 producto" : `${resultCount} productos`}
+          </p>
+          {busy ? <BusyIndicator label={busyLabel} /> : null}
+        </div>
         <Button variant="secondary" onClick={onClear} disabled={!hasFilters}>
           Limpiar filtros
         </Button>

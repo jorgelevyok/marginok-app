@@ -6,8 +6,9 @@
 
 .filters {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) repeat(4, minmax(140px, 1fr));
+  grid-template-columns: minmax(240px, 1.8fr) repeat(4, minmax(140px, 1fr));
   gap: var(--space-3);
+  align-items: end;
 }
 
 .meta {
@@ -17,9 +18,23 @@
   gap: var(--space-3);
 }
 
+.metaStart {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .count {
   color: var(--color-text-muted);
   font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1200px) {
+  .filters {
+    grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(140px, 1fr));
+  }
 }
 
 @media (max-width: 1023px) {

@@ -17,7 +17,7 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className={styles.state}>
-      <Icon className={styles.icon} size={20} strokeWidth={1.75} aria-hidden="true" />
+      <Icon className={styles.icon} size={24} strokeWidth={1.75} aria-hidden="true" />
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.description}>{description}</p>
       {action ? <div className={styles.action}>{action}</div> : null}

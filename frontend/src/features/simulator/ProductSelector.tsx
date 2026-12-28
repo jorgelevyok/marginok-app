@@ -49,7 +49,7 @@ export function ProductSelector({
         }))}
       />
       {matches.length === 0 ? (
-        <p className={styles.note} role="status">
+        <p className={styles.selectorNote} role="status">
           No hay productos que coincidan con esa búsqueda.
         </p>
       ) : null}

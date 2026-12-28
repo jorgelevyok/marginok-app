@@ -12,7 +12,6 @@ interface SimulationFormProps {
   values: SimulationFormValues;
   showErrors?: boolean;
   onChange: (values: SimulationFormValues) => void;
-  onReset: () => void;
 }
 
 function sliderValue(value: string, max: number): number {
@@ -42,7 +41,6 @@ export function SimulationForm({
   values,
   showErrors = false,
   onChange,
-  onReset,
 }: SimulationFormProps) {
   const inflationError =
     values.inflation_percentage === "" && !showErrors
@@ -138,10 +136,6 @@ export function SimulationForm({
           onChange={(event) => updateField("target_margin", event.target.value)}
         />
       </div>
-
-      <Button type="button" variant="secondary" onClick={onReset}>
-        Restablecer parámetros
-      </Button>
     </form>
   );
 }

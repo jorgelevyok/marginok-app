@@ -76,7 +76,13 @@ export function ProductTable({
                 key={column.label}
                 scope="col"
                 aria-sort={ariaSort(column.key, sortBy, sortOrder)}
-                className={column.numeric ? styles.numeric : undefined}
+                className={
+                  column.label === "Acciones"
+                    ? styles.actionsHead
+                    : column.numeric
+                      ? styles.numeric
+                      : undefined
+                }
               >
                 {column.key ? (
                   <button
@@ -86,11 +92,11 @@ export function ProductTable({
                     aria-label={`Ordenar por ${column.label}`}
                   >
                     {column.label}
-                    {column.key === sortBy
-                      ? sortOrder === "asc"
-                        ? " ↑"
-                        : " ↓"
-                      : ""}
+                    {column.key === sortBy ? (
+                      <span className={styles.sortIcon} aria-hidden="true">
+                        {sortOrder === "asc" ? "↑" : "↓"}
+                      </span>
+                    ) : null}
                   </button>
                 ) : (
                   column.label
@@ -126,9 +132,9 @@ export function ProductTable({
               <td>
                 <MarginBadge status={getProductMarginStatus(product)} />
               </td>
-              <td>
+              <td className={styles.actionsCell}>
                 <div className={styles.actions}>
-                  <Tooltip content="Editar producto">
+                  <Tooltip content="Editar producto" placement="bottom">
                     <IconButton
                       label={`Editar ${product.name}`}
                       icon={Pencil}
@@ -136,14 +142,14 @@ export function ProductTable({
                       onClick={() => onAction("edit", product)}
                     />
                   </Tooltip>
-                  <Tooltip content="Simular aumento de costo">
+                  <Tooltip content="Simular aumento de costo" placement="bottom">
                     <IconButton
                       label={`Simular aumento de ${product.name}`}
                       icon={Calculator}
                       onClick={() => onAction("simulate", product)}
                     />
                   </Tooltip>
-                  <Tooltip content="Eliminar producto">
+                  <Tooltip content="Eliminar producto" placement="bottom">
                     <IconButton
                       label={`Eliminar ${product.name}`}
                       icon={Trash2}

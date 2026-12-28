@@ -7,6 +7,7 @@ import {
   ConfirmDialog,
   EmptyState,
   ErrorState,
+  BusyOverlay,
   LoadingState,
   NoResultsState,
   PageHeader,
@@ -16,7 +17,6 @@ import {
 import { getErrorMessage, isAbortError } from "../../api/http-error";
 import { useDebouncedSearch } from "../../hooks/use-debounced-search";
 import { useCategoriesQuery } from "../categories/use-categories";
-import { DemoSearchDelayHint } from "../demo/DemoSearchDelayHint";
 import { useToast } from "../notifications/toast-context";
 import { ProductFormModal } from "./ProductFormModal";
 import { ProductTable, type ProductAction } from "./ProductTable";
@@ -231,6 +231,20 @@ export function ProductsView() {
     categoriesQuery.data !== undefined && categoriesQuery.data.length === 0;
   const isUpdatingResults =
     productsQuery.isFetching || productsQuery.isPlaceholderData;
+  const isMutating =
+    createMutation.isPending ||
+    updateMutation.isPending ||
+    deleteMutation.isPending;
+  const isBusy = search.isPending || isUpdatingResults || isMutating;
+  const busyLabel = createMutation.isPending
+    ? "Creando producto..."
+    : updateMutation.isPending
+      ? "Guardando cambios..."
+      : deleteMutation.isPending
+        ? "Eliminando producto..."
+        : search.isPending
+          ? "Buscando productos..."
+          : "Actualizando productos...";
   const toolbarQuery = { ...query, search: search.draft };
 
   return (
@@ -242,8 +256,6 @@ export function ProductsView() {
           <Button onClick={() => setCreateOpen(true)}>Nuevo producto</Button>
         }
       />
-
-      <DemoSearchDelayHint />
 
       {search.isPending ? (
         <p className={styles.sessionNote}>Búsqueda pendiente...</p>
@@ -308,6 +320,8 @@ export function ProductsView() {
             onQueryChange={updateFilters}
             onSearchChange={search.setSearch}
             onClear={clearFilters}
+            busy={isBusy}
+            busyLabel={busyLabel}
           />
 
           {catalogIsEmpty ? (
@@ -344,7 +358,8 @@ export function ProductsView() {
           ) : null}
 
           {result.data.length > 0 ? (
-            <div aria-busy={isUpdatingResults}>
+            <div className={styles.results} aria-busy={isBusy || undefined}>
+              {isBusy ? <BusyOverlay label={busyLabel} /> : null}
               <ProductTable
                 products={result.data}
                 sortBy={query.sortBy}
@@ -365,6 +380,10 @@ export function ProductsView() {
                   }
                 }}
               />
+            </div>
+          ) : isBusy ? (
+            <div className={styles.results}>
+              <BusyOverlay label={busyLabel} />
             </div>
           ) : null}
         </>

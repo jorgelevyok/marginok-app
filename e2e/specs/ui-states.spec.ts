@@ -3,6 +3,7 @@ import { resetE2eDatabase } from "../helpers/database";
 import { expect, test } from "../fixtures/test";
 import { E2E_API_URL } from "../helpers/env";
 import {
+  enableDemoUpdateFailure,
   expectErrorToast,
   expectSuccessToast,
   openCreateForm,
@@ -133,7 +134,7 @@ test.describe("Estados de interfaz", () => {
     releasePatch?.();
     await expectSuccessToast(page, "Producto actualizado correctamente.");
 
-    await page.getByLabel("Herramienta de demostración: Simular error en la próxima actualización").check();
+    await enableDemoUpdateFailure(page);
     await page.getByRole("button", { name: `Editar ${ACEITE.name}` }).click();
     const retryDialog = page.getByRole("dialog", { name: "Editar producto" });
     await retryDialog.getByLabel("Precio de venta").fill("2599.00");

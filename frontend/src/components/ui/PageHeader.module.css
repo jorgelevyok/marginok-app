@@ -10,10 +10,12 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: var(--leading-tight);
+  color: var(--color-text);
 }
 
 .description {
   margin-top: var(--space-1);
+  max-width: 62ch;
   color: var(--color-text-muted);
 }
 

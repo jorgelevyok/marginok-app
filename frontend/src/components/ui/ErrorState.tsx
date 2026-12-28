@@ -13,7 +13,7 @@ export function ErrorState({ title, description, action }: ErrorStateProps) {
     <div className={styles.state} role="alert">
       <CircleAlert
         className={styles.errorIcon}
-        size={20}
+        size={24}
         strokeWidth={1.75}
         aria-hidden="true"
       />

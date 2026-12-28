@@ -12,7 +12,7 @@
 }
 
 .control:hover:not(:disabled) {
-  border-color: var(--color-text-subtle);
+  border-color: var(--color-text);
 }
 
 .control:focus-visible {

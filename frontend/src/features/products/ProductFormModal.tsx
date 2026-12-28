@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { CreateProduct, UpdateProduct } from "@marginok/shared";
 import type { Category, Product } from "../../api/contracts";
 import {
+  BusyOverlay,
   Button,
   ConfirmDialog,
   LoadingState,
@@ -9,6 +10,7 @@ import {
   Skeleton,
 } from "../../components/ui";
 import { ProductForm } from "./ProductForm";
+import styles from "./ProductForm.module.css";
 
 const FORM_ID = "product-form";
 
@@ -97,18 +99,27 @@ export function ProductFormModal({
           </LoadingState>
         ) : null}
         {open && !loadingProduct ? (
-          <ProductForm
-            key={formKey ?? product?.uuid ?? "create"}
-            mode={mode}
-            formId={FORM_ID}
-            categories={categories}
-            product={product}
-            submitting={submitting}
-            serverError={serverError}
-            onCreate={onCreate}
-            onUpdate={onUpdate}
-            onDirtyChange={setDirty}
-          />
+          <div className={styles.formWrap}>
+            {submitting ? (
+              <BusyOverlay
+                label={
+                  mode === "create" ? "Creando producto..." : "Guardando cambios..."
+                }
+              />
+            ) : null}
+            <ProductForm
+              key={formKey ?? product?.uuid ?? "create"}
+              mode={mode}
+              formId={FORM_ID}
+              categories={categories}
+              product={product}
+              submitting={submitting}
+              serverError={serverError}
+              onCreate={onCreate}
+              onUpdate={onUpdate}
+              onDirtyChange={setDirty}
+            />
+          </div>
         ) : null}
       </Modal>
       <ConfirmDialog

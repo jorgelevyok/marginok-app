@@ -16,6 +16,14 @@ export function productRow(page: Page, name: string): Locator {
   return page.getByRole("row").filter({ hasText: name });
 }
 
+export async function enableDemoUpdateFailure(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Modo demo" }).click();
+  await page
+    .getByLabel("Herramienta de demostración: Simular error en la próxima actualización")
+    .check();
+  await page.keyboard.press("Escape");
+}
+
 export async function openCreateForm(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Nuevo producto" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo producto" });
