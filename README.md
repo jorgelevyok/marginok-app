@@ -1,406 +1,466 @@
 # MargenOK
 
-MVP para administrar costos, precios de venta y márgenes de un comercio. El monorepo incluye frontend React, API NestJS y el paquete compartido `@marginok/shared`.
+MargenOK es una aplicación web que ayuda a pequeños comercios argentinos a gestionar sus márgenes de ganancia y recalcular precios de venta ante aumentos de costos e inflación.
 
-## Actualizaciones optimistas y rollback
+El comercio registra cada producto con su costo, precio de venta y margen deseado. MargenOK calcula el margen actual, la ganancia bruta unitaria y un precio sugerido, y permite simular un aumento de costos antes de decidir si se actualizan los valores.
 
-La edición de un producto (`PATCH /products/:uuid`) actualiza la interfaz antes de recibir la respuesta del servidor. Si el servidor confirma, los valores quedan reconciliados con la respuesta. Si falla, se restauran los valores anteriores y se avisa al usuario.
+![Resumen de MargenOK con indicadores del catálogo de demostración](docs/screenshots/01-dashboard.png)
 
-### Cómo funciona la actualización optimista
+## Problema que resuelve
 
-1. El formulario o el simulador validan el parche con `updateProductSchema` de `@marginok/shared`.
-2. TanStack Query ejecuta `onMutate`: cancela consultas de productos y dashboard, guarda un snapshot y escribe el producto optimista en el caché.
-3. Los indicadores derivados se recalculan con `calculateProductMetrics`. No hay fórmulas duplicadas.
-4. La tabla, el detalle y el simulador muestran los nuevos valores de inmediato, con el estado **Guardado pendiente**.
-5. La notificación de éxito aparece solo después de la confirmación del servidor.
+En un comercio chico, los costos de adquisición cambian con frecuencia. Si el precio de venta no se actualiza a tiempo, el margen se achica o desaparece.
 
-El simulador reutiliza la misma mutación `useUpdateProduct`. La simulación por sí sola no modifica datos: la actualización optimista empieza únicamente cuando el usuario confirma **Aplicar nuevos valores**.
+Además, es fácil confundir el margen de ganancia con el recargo sobre el costo. Un recargo del 30 % sobre el costo no equivale a un margen del 30 % sobre el precio de venta. Esa diferencia lleva a precios mal calculados cuando se trabaja a mano o en una planilla.
 
-### Cómo se conserva el snapshot
+MargenOK centraliza el catálogo, muestra el margen real de cada producto y permite anticipar el impacto de un aumento de costos antes de cambiar los precios.
 
-Antes de enviar el PATCH se guarda, por producto:
+## Solución propuesta
 
-- el producto en cada listado paginado o filtrado donde ya aparece;
-- el detalle del producto;
-- la lista completa usada por el simulador, si está en caché;
-- el resumen del dashboard, solo cuando se pudo reconstruir con el catálogo completo.
+El flujo principal es:
 
-El dashboard no se calcula a partir de la página visible. Si el catálogo completo no está en caché, los indicadores globales quedan pendientes hasta el refetch confirmado.
+1. Registrar un producto con costo, precio de venta y margen deseado.
+2. Consultar el margen actual, la ganancia bruta unitaria y el precio sugerido.
+3. Simular un porcentaje estimado de aumento del costo.
+4. Comparar el escenario actual con el simulado.
+5. Aplicar el nuevo costo, y si se desea el precio sugerido, solo cuando el usuario lo confirma.
 
-### Cómo se restaura el estado anterior
+La simulación no consulta índices oficiales de inflación. El porcentaje lo ingresa el usuario. Los productos no se modifican hasta confirmar **Aplicar nuevos valores**.
 
-Si la solicitud falla (400, 404, 409, 500 o error de conexión):
+Frente a una planilla, MargenOK evita fórmulas duplicadas, muestra qué productos quedaron por debajo del objetivo y deja el mismo cálculo en el formulario, el listado, el resumen y el simulador.
 
-- se restaura únicamente ese producto en las entradas de caché modificadas;
-- se recalculan o restauran los indicadores afectados;
-- se muestra **Valores restaurados**;
-- aparece el mensaje: `No se pudo actualizar el producto. Se restauraron los valores anteriores.` junto con el mensaje original del backend;
-- el formulario se reabre con los valores que el usuario intentó guardar, para reintentar.
+## Alcance del MVP
 
-Las consultas se invalidan al finalizar para sincronizar con el servidor. El rollback de un producto no pisa actualizaciones exitosas de otros productos.
+Este MVP incluye únicamente lo que está implementado:
 
-### Concurrencia
+- Resumen con total de productos, margen promedio, productos por debajo del margen deseado y ganancia bruta promedio por producto.
+- Gráficos de cumplimiento del margen y margen promedio por categoría.
+- Listado de productos que requieren revisión.
+- Alta, edición y eliminación de productos.
+- Clasificación por categorías.
+- Búsqueda por nombre y SKU.
+- Filtros por categoría y estado del margen.
+- Ordenamiento y paginación.
+- Cálculo de margen actual, ganancia bruta unitaria, markup y precio sugerido.
+- Identificación de productos por debajo del margen deseado, con margen negativo o con margen indefinido.
+- Simulación de un aumento estimado de costos.
+- Comparación entre la situación actual, el aumento sin cambiar el precio y el aumento con precio sugerido.
+- Aplicación del nuevo costo, o del costo y el precio sugerido, después de la confirmación.
+- Persistencia en PostgreSQL.
 
-Mientras un producto tiene una actualización pendiente, no se acepta otra modificación del mismo UUID. Productos distintos pueden actualizarse en paralelo.
+Los indicadores corresponden a valores unitarios de cada producto. No representan ventas realizadas ni la ganancia total del comercio.
 
-### Consistencia de listados
+Los datos iniciales de desarrollo cargan 8 categorías y 19 productos de ejemplo.
 
-Si el producto ya está en una página o filtro, se reemplaza en el lugar. No se inserta en páginas o filtros a los que no pertenece. Si el cambio altera el orden, la pertenencia a un filtro o la paginación, la reconciliación final queda a cargo de la invalidación posterior.
+## Funcionalidades dejadas para después
 
-### Cómo habilitar el modo de demostración
+Quedaron fuera de este MVP, de forma deliberada:
 
-Backend (`backend/.env`):
+- Autenticación y gestión de usuarios.
+- Gestión de múltiples comercios.
+- Integración automática con índices oficiales de inflación.
+- Historial de costos y precios.
+- Actualización masiva de productos.
+- Importación y exportación de planillas.
+- Gestión de inventario.
+- Facturación.
+- Reportes históricos de ventas.
+
+Se priorizó un flujo principal pequeño, completo y verificable para cumplir los requisitos técnicos de la prueba. Esta lista no es un compromiso de implementación futura.
+
+## Stack tecnológico
+
+### Frontend
+
+- React 19 y TypeScript.
+- Vite.
+- React Router, para las rutas y los filtros en la URL.
+- TanStack Query, para el estado del servidor, la actualización optimista y la cancelación de consultas.
+- React Hook Form y Zod, para el formulario.
+- Axios, como cliente HTTP.
+
+### Backend
+
+- NestJS y TypeScript.
+- TypeORM, con migraciones y `synchronize: false`.
+- Swagger, generado a partir de los controladores.
+
+### Base de datos
+
+- PostgreSQL 16, levantado con Docker Compose.
+
+### Paquete compartido
+
+- `@marginok/shared`: esquemas Zod, tipos y funciones financieras con Decimal.js.
+
+### Testing
+
+- Vitest, React Testing Library y axe-core.
+- Playwright con Chromium.
+
+### Infraestructura
+
+- npm workspaces.
+- Docker Compose.
+- Scripts de Node para preparar el entorno de desarrollo y las bases de prueba.
+
+## Arquitectura del proyecto
+
+```text
+marginok-app/
+  frontend/              React + Vite
+  backend/               NestJS + TypeORM
+  packages/shared/       Zod, tipos y cálculos
+  e2e/                   Playwright
+  docs/screenshots/      Capturas del manual
+  scripts/               Preparación de desarrollo y E2E
+  docker/                Inicialización de PostgreSQL
+  docker-compose.yml
+  README.md
+  MANUAL.md
+```
+
+El frontend llama a la API HTTP. La API valida con los esquemas compartidos, calcula con las funciones compartidas y persiste en PostgreSQL. El paquete `@marginok/shared` es la única fuente de las reglas de validación y de las fórmulas de margen, ganancia, precio sugerido y simulación.
+
+```mermaid
+flowchart LR
+  Frontend["Frontend React"] --> Shared["@marginok/shared"]
+  Backend["API NestJS"] --> Shared
+  Frontend -->|"HTTP"| Backend
+  Backend --> Postgres["PostgreSQL"]
+```
+
+## Cómo levantar la aplicación
+
+### Requisitos
+
+- Git
+- Node.js 24 o superior
+- npm
+- Docker Desktop, o Docker Engine con Compose
+
+En esta máquina se verificó con Node.js 24.19.0, npm 11.17.0 y Docker Compose v2.39.4.
+
+### Un solo comando
+
+```bash
+git clone https://github.com/jorgelevyok/marginok-app.git
+cd marginok-app
+npm run dev
+```
+
+`npm run dev` prepara el entorno y después levanta el paquete compartido, la API y el frontend:
+
+1. Instala dependencias si todavía no existe `node_modules`.
+2. Crea `.env`, `backend/.env` y `frontend/.env` a partir de los `.env.example` solo si esos archivos no existen.
+3. Levanta PostgreSQL con Docker Compose y espera a que esté disponible.
+4. Compila `@marginok/shared`.
+5. Ejecuta las migraciones.
+6. Carga los datos iniciales solo si faltan. No pisa productos ya editados.
+7. Inicia los tres procesos. Si uno falla, se detienen los demás.
+
+No hace falta crear los `.env` a mano en una copia limpia. Los archivos existentes no se sobrescriben.
+
+### URLs
+
+| Servicio | URL |
+| --- | --- |
+| Frontend | [http://localhost:5173](http://localhost:5173) |
+| API | [http://localhost:3000](http://localhost:3000) |
+| Salud de la API | [http://localhost:3000/health](http://localhost:3000/health) |
+| Swagger | [http://localhost:3000/api/docs](http://localhost:3000/api/docs) |
+
+PostgreSQL de desarrollo queda en el puerto `5434`, base `marginok`.
+
+### Detener y volver a iniciar
+
+En la terminal de `npm run dev`, usá `Ctrl+C`. Eso detiene el frontend, la API y la compilación en observación del paquete compartido. PostgreSQL sigue en ejecución.
+
+Para detener también la base:
+
+```bash
+npm run db:down
+```
+
+Para volver a iniciar:
+
+```bash
+npm run dev
+```
+
+### Problemas frecuentes
+
+- **Docker no está en ejecución.** Abrí Docker Desktop y volvé a ejecutar `npm run dev`.
+- **El puerto 5434, 3000 o 5173 está ocupado.** Cerrá el proceso que lo usa o detené una instancia anterior de MargenOK.
+- **La API no conecta a PostgreSQL.** Confirmá que `DATABASE_PORT` en `backend/.env` coincida con `POSTGRES_PORT` del `.env` de la raíz. El valor de ejemplo es `5434`.
+- **El frontend no encuentra la API.** Confirmá que `VITE_API_URL` en `frontend/.env` sea `http://localhost:3000`.
+- **Faltan Chromium para E2E.** Ejecutá `npx playwright install chromium`.
+
+Más detalle de la API: [backend/README.md](backend/README.md).
+
+## Decisiones técnicas
+
+### Monorepo con paquete compartido
+
+El formulario y la API tienen que rechazar el mismo dato inválido con el mismo mensaje. Un monorepo con `@marginok/shared` permite importar el mismo esquema Zod y las mismas funciones financieras en ambos lados. El compromiso es que hay que compilar el paquete compartido antes de levantar cliente y servidor; `npm run dev` ya lo hace.
+
+### React y NestJS con TypeScript estricto
+
+El enunciado pide TypeScript estricto en cliente y servidor. React cubre la interfaz. NestJS organiza controladores, validación y acceso a datos. El modo `strict` está activo en los `tsconfig` del frontend, el backend, el paquete compartido y las pruebas E2E.
+
+### PostgreSQL y TypeORM
+
+Los productos y las categorías necesitan persistencia real, unicidad de SKU y migraciones reproducibles. TypeORM se usa con `synchronize: false` y `migrationsRun: true`. El esquema no se altera solo al arrancar.
+
+### Validación en tiempo de ejecución
+
+TypeScript no valida datos que llegan del navegador o de una solicitud HTTP. Zod valida en el formulario y otra vez en la API. El servidor no confía en el cliente.
+
+### TanStack Query, actualización optimista y rollback
+
+Al editar un producto, la tabla muestra el cambio antes de la respuesta del servidor. `onMutate` cancela consultas, guarda un snapshot y escribe el producto optimista. Si la API confirma, se reconcilia con la respuesta. Si falla, se restaura el snapshot y se avisa. El éxito se notifica solo después de la confirmación.
+
+La simulación no usa esta mutación hasta que el usuario confirma **Aplicar nuevos valores**.
+
+### Control de concurrencia
+
+Mientras un producto tiene una actualización pendiente, no se acepta otra modificación del mismo UUID. Productos distintos pueden actualizarse en paralelo. El rollback de uno no pisa el éxito de otro.
+
+### URL como fuente de verdad
+
+Búsqueda, filtros, orden y página viven en la URL. Un enlace compartido, una recarga o el botón Atrás reconstruyen el mismo listado. El buscador espera 300 ms antes de escribir `search`, para no crear una entrada de historial por cada tecla.
+
+### AbortSignal y descarte de respuestas antiguas
+
+Cada combinación de filtros tiene su propia query key. TanStack Query cancela la consulta anterior con `AbortSignal`. Aunque una respuesta vieja no se pueda cancelar, queda aislada en su clave y no reemplaza los resultados vigentes.
+
+### Precisión monetaria
+
+Los importes se calculan con Decimal.js. El margen actual se redondea a dos decimales. El precio sugerido se redondea hacia arriba al centavo, para no quedar por debajo del margen deseado por un redondeo.
+
+El margen se calcula sobre el precio de venta: `(precio - costo) / precio`. No es el markup sobre el costo.
+
+### UUID públicos
+
+La API expone UUID. Los identificadores internos de PostgreSQL no salen en las respuestas.
+
+### Bases de testing aisladas
+
+| Uso | Base | Puerto de API / frontend |
+| --- | --- | --- |
+| Desarrollo | `marginok` | 3000 / 5173 |
+| Integración | `marginok_test` | — |
+| E2E | `marginok_e2e` | 3001 / 5174 |
+
+Los scripts de prueba se niegan a usar la base de desarrollo. Las pruebas E2E no reutilizan los servidores de `npm run dev`.
+
+### Accesibilidad
+
+Se usan controles nativos, etiquetas visibles, foco visible y diálogos que atrapan el foco. La referencia es WCAG 2.2 AA, sin certificación. El flujo principal se puede recorrer con teclado.
+
+### Estrategia de pruebas
+
+Las fórmulas y los esquemas se prueban en el paquete compartido. El frontend cubre formularios, URL, rollback, estados y respuestas en desorden. El backend cubre integración HTTP contra `marginok_test`. Playwright recorre el flujo principal contra API y PostgreSQL reales.
+
+## Cumplimiento del núcleo obligatorio
+
+| Punto del núcleo | Implementación | Dónde se demuestra | Prueba o comando |
+| --- | --- | --- | --- |
+| 1. TypeScript estricto en cliente y servidor, sin `any` explícito ni `@ts-ignore` | `strict: true` en frontend, backend, paquete compartido y E2E. El código propio no usa `any` explícito ni `@ts-ignore`. | [frontend/tsconfig.app.json](frontend/tsconfig.app.json), [frontend/tsconfig.node.json](frontend/tsconfig.node.json), [backend/tsconfig.json](backend/tsconfig.json), [packages/shared/tsconfig.json](packages/shared/tsconfig.json), [e2e/tsconfig.json](e2e/tsconfig.json) | `npm run lint` y `npm run build` |
+| 2. El mismo esquema de validación en el formulario y en la API | `createProductSchema` y `updateProductSchema` se usan en el formulario y en `ZodValidationPipe`. | [packages/shared/src/schemas/product.schema.ts](packages/shared/src/schemas/product.schema.ts), [frontend/src/features/products/ProductForm.tsx](frontend/src/features/products/ProductForm.tsx), [backend/src/modules/products/products.controller.ts](backend/src/modules/products/products.controller.ts) | `npm run test -w frontend -- src/pages/validation-parity.spec.tsx`, `npm run test:integration -w backend`, `npx playwright test e2e/specs/shared-validation.spec.ts` |
+| 3. Actualización optimista con reversión y aviso si el servidor falla | `useUpdateProduct` escribe el cambio, guarda snapshot y restaura si el PATCH falla. El aviso es `No se pudo actualizar el producto. Se restauraron los valores anteriores.` | [frontend/src/features/products/use-products.ts](frontend/src/features/products/use-products.ts), [frontend/src/features/demo/DemoToolsControl.tsx](frontend/src/features/demo/DemoToolsControl.tsx) | Ver [Actualización optimista y rollback](#actualización-optimista-y-rollback). Pruebas: `npm run test -w frontend -- src/pages/optimistic-updates.spec.tsx` y `npx playwright test e2e/specs/optimistic-update.spec.ts` |
+| 4. Filtros y página del listado en la URL | `useProductFilters` lee y escribe `search`, `category_uuid`, `margin_status`, `sort_by`, `sort_order`, `page` y `limit`. | [frontend/src/features/products/use-product-filters.ts](frontend/src/features/products/use-product-filters.ts) | Abrir `/products?search=yerba&category_uuid=11111111-1111-4111-8111-111111111101`. Pruebas: `npm run test -w frontend -- src/pages/product-url-sync.spec.tsx` y `npx playwright test e2e/specs/filters-url.spec.ts` |
+| 5. Búsqueda o filtro que descarta respuestas viejas | Query key por filtros, `AbortSignal` y descarte aunque la respuesta vieja llegue después. | [frontend/src/features/products/use-products.ts](frontend/src/features/products/use-products.ts), [frontend/src/pages/stale-search-responses.spec.tsx](frontend/src/pages/stale-search-responses.spec.tsx) | `npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx`. La prueba `keeps the latest search results when an older response arrives later` resuelve las respuestas en orden inverso e ignora `AbortSignal`. |
+| 6. Estados de carga, error y vacío | Resumen, Productos y Simulador muestran carga, error con **Reintentar** y vacíos distintos para catálogo, búsqueda y filtros. | [frontend/src/features/dashboard/DashboardView.tsx](frontend/src/features/dashboard/DashboardView.tsx), [frontend/src/features/products/ProductsView.tsx](frontend/src/features/products/ProductsView.tsx), [frontend/src/features/simulator/SimulatorView.tsx](frontend/src/features/simulator/SimulatorView.tsx) | `npm run test -w frontend -- src/pages/ui-states.spec.tsx` y `npx playwright test e2e/specs/ui-states.spec.ts` |
+| 7. Flujo principal solo con teclado, foco visible y etiquetas | Tab, Shift+Tab, Enter, Space y Escape. Labels en Nombre del producto, SKU, Categoría, Costo unitario, Precio de venta y Margen deseado. | [frontend/src/layouts/AppLayout.tsx](frontend/src/layouts/AppLayout.tsx), [frontend/src/features/products/ProductForm.tsx](frontend/src/features/products/ProductForm.tsx), [frontend/src/pages/accessibility.spec.tsx](frontend/src/pages/accessibility.spec.tsx) | Recorrer Resumen → Productos → Nuevo producto con teclado. Pruebas: `npm run test -w frontend -- src/pages/accessibility.spec.tsx` y `npx playwright test e2e/specs/accessibility.spec.ts` |
+| 8. Prueba de punta a punta del flujo principal; todo se levanta con un comando | Playwright crea, edita, simula y persiste contra API y PostgreSQL reales. `npm run dev` levanta base, migraciones, seed, API y frontend. | [e2e/specs/products-crud.spec.ts](e2e/specs/products-crud.spec.ts), [e2e/specs/simulator.spec.ts](e2e/specs/simulator.spec.ts), [scripts/prepare-dev.mjs](scripts/prepare-dev.mjs) | `npm run test:e2e` y `npm run dev` |
+
+## Demostraciones técnicas
+
+Las herramientas de demostración vienen desactivadas en los `.env.example`. Para los puntos 3 y 5, activalas y reiniciá `npm run dev`.
+
+### Validación compartida
+
+1. En Productos, abrí **Nuevo producto**.
+2. Completá nombre, SKU, categoría Almacén, precio `150` y margen `25`.
+3. En **Costo unitario** ingresá `-10` y pulsá **Crear producto**.
+4. El formulario muestra: `El valor monetario no puede ser negativo`.
+
+La misma solicitud, sin pasar por el formulario:
+
+```bash
+curl -X POST "http://localhost:3000/products" ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Producto inválido\",\"sku\":\"TEST-NEG-COST\",\"category_uuid\":\"11111111-1111-4111-8111-111111111101\",\"cost\":\"-10\",\"sale_price\":\"150.00\",\"target_margin\":\"25.00\"}"
+```
+
+En Git Bash o Linux:
+
+```bash
+curl -X POST "http://localhost:3000/products" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Producto inválido","sku":"TEST-NEG-COST","category_uuid":"11111111-1111-4111-8111-111111111101","cost":"-10","sale_price":"150.00","target_margin":"25.00"}'
+```
+
+La API responde 400 y el mensaje incluye `El valor monetario no puede ser negativo`.
+
+### Actualización optimista y rollback
+
+En `backend/.env`:
 
 ```env
 ENABLE_DEMO_FAILURES=true
 ```
 
-Frontend (`frontend/.env`):
+En `frontend/.env`:
 
 ```env
 VITE_ENABLE_DEMO_FAILURES=true
 ```
 
-Reiniciá ambos procesos. En producción el mecanismo permanece desactivado aunque se envíe el header a mano.
+Reiniciá `npm run dev`. En el encabezado aparece **Modo demo**. En producción el mecanismo no se activa.
 
-Con el modo activo, CORS permite el header `X-Demo-Failure`.
+1. Abrí Productos y localizá un producto, por ejemplo Yerba mate Playadito 1 kg.
+2. Abrí **Modo demo** y marcá **Herramienta de demostración: Simular error en la próxima actualización**.
+3. Editá el producto y cambiá el precio de venta.
+4. Pulsá **Guardar cambios**.
+5. La tabla muestra el precio nuevo y **Guardado pendiente**.
+6. Aproximadamente 1,5 s después, la API responde 500 y no escribe en PostgreSQL.
+7. Vuelven el precio y los indicadores anteriores, con **Valores restaurados**.
+8. Aparece el aviso `No se pudo actualizar el producto. Se restauraron los valores anteriores.`
+9. Recargá la página: el producto conserva los valores originales.
 
-### Cómo provocar manualmente el fallo
-
-1. Abrí la aplicación en desarrollo.
-2. En el encabezado, activá **Herramienta de demostración: Simular error en la próxima actualización**.
-3. Editá un producto o aplicá valores del simulador.
-4. El frontend envía `X-Demo-Failure: 1` solo en esa próxima actualización y desmarca la opción.
-5. El backend espera unos 1500 ms, responde HTTP 500 y no escribe en PostgreSQL.
-
-También se puede provocar con curl, con la API en desarrollo o testing y `ENABLE_DEMO_FAILURES=true`:
+También se puede provocar con la API, si `ENABLE_DEMO_FAILURES=true`:
 
 ```bash
-curl -X PATCH "http://localhost:3000/products/22222222-2222-4222-8222-222222222201" ^
-  -H "Content-Type: application/json" ^
-  -H "X-Demo-Failure: 1" ^
+curl -X PATCH "http://localhost:3000/products/22222222-2222-4222-8222-222222222201" \
+  -H "Content-Type: application/json" \
+  -H "X-Demo-Failure: 1" \
   -d "{\"sale_price\":\"4999.00\"}"
 ```
 
-### Cómo verificar visualmente el rollback
+### Filtros en la URL
 
-1. Anotá el precio o el nombre actual del producto.
-2. Activá la simulación de error y guardá un cambio visible, por ejemplo un nombre nuevo.
-3. La tabla debe mostrar el nombre nuevo y **Guardado pendiente** antes de la respuesta.
-4. Tras ~1,5 s debe volver el valor original, aparecer **Valores restaurados** y el aviso de error.
-5. No debe aparecer la notificación de éxito.
-
-### Cómo comprobar que PostgreSQL conserva los datos originales
-
-Con la API de desarrollo y el mecanismo habilitado:
-
-```bash
-curl "http://localhost:3000/products/22222222-2222-4222-8222-222222222201"
-```
-
-Provocá el fallo y volvé a consultar el mismo UUID. Costo, precio, margen y `updated_at` deben coincidir con la lectura anterior.
-
-### Cómo ejecutar las pruebas
-
-Desde la raíz:
-
-```bash
-npm run test -w frontend
-npm run test:unit -w backend
-npm run test:integration -w backend
-```
-
-Las pruebas de frontend cubren la actualización inmediata, el recálculo financiero, la confirmación, el rollback y el simulador. Las de integración del backend cubren el fallo controlado, la persistencia intacta, el mecanismo deshabilitado y el bloqueo en producción.
-
-## Filtros y paginación en la URL
-
-El listado de productos usa la URL como única fuente de verdad. Un enlace compartido, una recarga o los botones Atrás y Adelante reconstruyen el mismo estado.
-
-### Parámetros admitidos
-
-Se usan los nombres del contrato `GET /products` y de `productListQuerySchema`:
-
-- `search`: nombre o SKU
-- `category_uuid`
-- `margin_status`: `meets`, `below`, `negative` o `undefined`
-- `sort_by`: `name`, `sku`, `cost`, `sale_price`, `target_margin` o `created_at`
-- `sort_order`: `asc` o `desc`
-- `page`
-- `limit`
-
-Los valores predeterminados (`sort_by=name`, `sort_order=asc`, `page=1`, `limit=10`) se omiten de la URL.
-
-Ejemplos:
+Ejemplo:
 
 ```text
-/products
-/products?search=yerba
-/products?category_uuid=11111111-1111-4111-8111-111111111102&margin_status=below
-/products?sort_by=cost&sort_order=desc&page=2&limit=10
+http://localhost:5173/products?search=yerba&category_uuid=11111111-1111-4111-8111-111111111101
 ```
 
-### Validación
+1. Abrí Productos, buscá `yerba` y elegí la categoría Almacén.
+2. Copiá la URL, recargá o abrila en otra pestaña: el listado se reconstruye.
+3. Cambiá de página o de filtro y usá Atrás: vuelve el estado anterior.
 
-Los parámetros se leen con `useSearchParams` y se normalizan con los esquemas Zod compartidos. Una página negativa, un UUID inválido o un orden desconocido se reemplazan por el valor predeterminado. Si un parámetro está duplicado, se usa el primero. La URL inválida se corrige con `replace` para no crear un ciclo ni una entrada extra en el historial. El frontend no envía parámetros inválidos al backend.
+Los valores predeterminados (`page=1`, `limit=10`, orden por nombre ascendente) se omiten de la URL.
 
-### Historial y debounce
+### Respuestas en desorden
 
-Los cambios de filtros, orden y página hechos por el usuario usan `push`. Las normalizaciones automáticas y el ajuste de una página fuera de rango usan `replace`.
-
-El buscador actualiza el texto visible al instante y espera 300 ms antes de escribir `search` en la URL. Cada búsqueda consolidada crea una entrada de historial. Al volver atrás, al limpiar filtros o al desmontar la vista se cancela el debounce pendiente, así un temporizador viejo no pisa el estado restaurado.
-
-Al cambiar búsqueda, categoría, estado del margen, orden o límite, la página vuelve a 1 en la misma navegación. Si una eliminación deja la página actual fuera de rango, se navega a la última página válida.
-
-## Descarte de respuestas antiguas
-
-Cada combinación normalizada de filtros tiene su propia query key. TanStack Query cancela la consulta anterior con `AbortSignal` y solo la consulta vigente actualiza la tabla, el total y la paginación.
-
-Aunque una respuesta antigua no pueda cancelarse, queda aislada en su query key y no reemplaza los resultados actuales. Un error de una búsqueda anterior tampoco se muestra si la consulta vigente ya terminó bien.
-
-Mientras llega la consulta nueva se pueden conservar un momento los resultados anteriores, con el aviso **Actualizando resultados. Los valores visibles corresponden a la consulta anterior.**
-
-### Demostración de respuestas en desorden
-
-Backend:
+En `backend/.env`:
 
 ```env
 ENABLE_DEMO_SEARCH_DELAYS=true
 ```
 
-Frontend:
+En `frontend/.env`:
 
 ```env
 VITE_ENABLE_DEMO_SEARCH_DELAYS=true
 ```
 
-Reiniciá ambos procesos. En producción el mecanismo permanece desactivado.
-
-Con el modo activo, `GET /products` demora solo estas búsquedas:
+Reiniciá `npm run dev`. Con el modo activo, `GET /products` demora solo estas búsquedas:
 
 - `yerba`: 2500 ms. Resultado: Yerba mate Playadito 1 kg.
 - `aceite`: 1500 ms. Resultado: Aceite de girasol Cocinero 900 ml.
 - `azucar` o `azúcar`: 300 ms. Resultado: Azúcar Ledesma 1 kg.
 
-Para verificarlo a mano:
-
-1. Abrí `/products`.
+1. Abrí Productos.
 2. Buscá `yerba` y, antes de que termine, buscá `aceite`.
-3. La tabla debe quedar con el aceite aunque la búsqueda de yerba termine después.
-4. En Network, la solicitud `search=yerba` puede aparecer cancelada. Si el navegador no la cancela, igual no debe reemplazar el resultado de `aceite`.
+3. La tabla queda con el aceite aunque la búsqueda de yerba termine después.
+4. En Network, `search=yerba` puede aparecer cancelada. Si el navegador no la cancela, igual no reemplaza el resultado de `aceite`.
 
-La demostración no modifica PostgreSQL y no demora búsquedas fuera de esa lista.
-
-### Prueba obligatoria
-
-Desde la raíz:
+La prueba que demuestra el descarte aunque la cancelación se ignore:
 
 ```bash
 npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx
 ```
 
-Esa prueba inicia la búsqueda A, deja su respuesta pendiente, inicia B, resuelve B, comprueba la tabla y los metadatos de B, resuelve A más tarde y verifica que A no pisa a B. El transporte simulado ignora `AbortSignal`. El archivo está en `frontend/src/pages/stale-search-responses.spec.tsx`.
-
-Las pruebas de sincronización con la URL están en `frontend/src/pages/product-url-sync.spec.tsx`. Las de integración de las demoras están en `backend/test/demo-search-delay.e2e-spec.ts`.
-
-## Accesibilidad y estados de interfaz
-
-Esta sección describe la estrategia de accesibilidad y de estados de la interfaz. No es una certificación WCAG ni un sello de conformidad.
-
-### Estrategia
-
-La referencia técnica es WCAG 2.2 nivel AA. Se priorizan elementos HTML nativos, nombres accesibles, foco visible y mensajes en español. La identidad visual de MargenOK se mantiene. El documento usa `lang="es-AR"` y el título cambia según la pantalla.
-
-### Navegación mediante teclado
-
-- El enlace **Saltar al contenido** aparece al recibir foco y lleva a `#contenido`.
-- Tab y Shift+Tab recorren los controles en el orden visual.
-- Enter y Space activan botones. Escape cierra menús, modales y diálogos cuando la operación no está en curso.
-- Los encabezados de la tabla se ordenan con botones. La paginación indica la página actual con `aria-current`.
-- No se usan `tabindex` positivos.
-
-### Gestión de foco
-
-Los modales usan `dialog` nativo, atrapan el foco, cierran con Escape y restauran el foco al control que los abrió. En los diálogos de confirmación el foco inicial está en **Cancelar**. Durante un guardado o una eliminación en curso no se permite cerrar el diálogo. El menú móvil también atrapa el foco y lo devuelve al botón de menú.
-
-El encabezado fijo reserva espacio con `scroll-padding` para no tapar el control enfocado.
-
-### Estados de carga, error y vacío
-
-La carga inicial usa skeletons con `aria-busy` y un nombre accesible. Una actualización en segundo plano no reemplaza toda la pantalla: la tabla o los indicadores siguen visibles y se indica que hay una consulta en curso.
-
-Los errores de conexión, HTTP y validación se muestran en español. Los mensajes de Zod compartidos se conservan. Hay **Reintentar** en las lecturas. Las escrituras no se reintentan solas. Las solicitudes canceladas y las respuestas antiguas no se presentan como error.
-
-Los estados vacíos distinguen:
-
-- el comercio todavía no tiene productos;
-- una búsqueda no encontró resultados;
-- los filtros no encontraron resultados;
-- no hay categorías;
-- el simulador no tiene productos;
-- no hay un producto seleccionado;
-- el resumen no tiene información suficiente.
-
-Una falla de red no se muestra como listado vacío. Las métricas indefinidas se muestran como **Indefinido** o **—**, no como cero.
-
-### Notificaciones
-
-Los éxitos usan `role="status"` y los errores `role="alert"`. El texto incluye **Éxito** o **Error**, además del color. El aviso de éxito aparece solo después de la confirmación del servidor. Cada notificación se puede cerrar y permanece el tiempo suficiente para leerla.
-
-### Movimiento reducido
-
-Si el sistema pide `prefers-reduced-motion`, las animaciones y transiciones no esenciales se reducen, incluidos skeletons y el spinner.
-
-### Pruebas automatizadas
-
-```bash
-npm run test -w frontend -- src/pages/accessibility.spec.tsx
-npm run test -w frontend -- src/pages/ui-states.spec.tsx
-```
-
-Las pruebas de accesibilidad usan axe-core con Vitest y React Testing Library. También verifican teclado, foco, Escape, etiquetas, validación, notificaciones, ordenamiento y paginación. axe-core no reemplaza una revisión manual.
-
-En jsdom, la regla de contraste de axe puede quedar incompleta porque el entorno no calcula todos los estilos. El contraste de los tokens se revisó aparte: el texto cumple 4.5:1 y los bordes de controles se oscurecieron para acercarse a 3:1.
-
-### Revisión manual
-
-1. Recorrer Resumen, Productos y Simulador solo con teclado.
-2. Abrir crear, editar, eliminar y aplicar simulación. Comprobar foco inicial, Escape y retorno del foco.
-3. Probar estados vacíos, búsqueda sin resultados, filtros sin resultados y Reintentar tras un error de red.
-4. Revisar 1440, 1024, 768, 390 y 320 px, y el zoom al 200 %.
-5. Activar movimiento reducido en el sistema y confirmar que skeletons y spinner no distraen.
-
-### Limitaciones conocidas
-
-- No hay certificación de accesibilidad.
-- axe-core en jsdom no sustituye una auditoría con lector de pantalla ni una medición de contraste en el navegador.
-- La tabla de productos usa desplazamiento horizontal en pantallas angostas; ese desplazamiento es una excepción de contenido bidimensional.
-- El Error Boundary cubre fallos de renderizado. No reemplaza el manejo de errores HTTP ni de mutaciones.
-
-## Pruebas End-to-End con Playwright
-
-La suite E2E verifica los flujos principales de MargenOK contra un frontend y un backend reales. Usa Chromium, TypeScript estricto y la base PostgreSQL `marginok_e2e`, separada de desarrollo (`marginok`) y de integración (`marginok_test`).
+## Pruebas automatizadas
 
 ### Requisitos previos
 
-- Node.js y npm.
-- Docker Desktop en ejecución.
-- Dependencias instaladas con `npm install`.
-- `backend/.env` creado a partir de `backend/.env.example`.
-- `frontend/.env` creado a partir de `frontend/.env.example`.
-- Navegador Chromium de Playwright:
+- Dependencias instaladas.
+- Docker en ejecución.
+- `backend/.env.test` creado a partir de [backend/.env.test.example](backend/.env.test.example), para integración.
+- Chromium de Playwright: `npx playwright install chromium`.
+
+Las pruebas de integración usan `marginok_test`. Las E2E usan `marginok_e2e`, API en `3001` y frontend en `5174`. Ninguna de las dos escribe en la base de desarrollo `marginok`.
+
+### Comandos
+
+Desde la raíz:
 
 ```bash
-npx playwright install chromium
-```
-
-En Windows también funciona desde Git Bash. Los scripts no dependen de rutas absolutas de una computadora.
-
-### Bases de datos
-
-| Uso | Nombre | Puerto |
-| --- | --- | --- |
-| Desarrollo | `marginok` | 5434 |
-| Integración | `marginok_test` | 5434 |
-| E2E | `marginok_e2e` | 5434 |
-
-Los scripts E2E rechazan `marginok`, `marginok_test`, `postgres` y cualquier nombre distinto de `marginok_e2e`. Tampoco se ejecutan con `NODE_ENV=production`.
-
-Si el volumen de Docker ya existía, el script de preparación crea `marginok_e2e` cuando falta. En un volumen nuevo, `docker/postgres/init/01-create-test-db.sql` crea `marginok_test` y `marginok_e2e`.
-
-La preparación ejecuta las migraciones reales y carga datos deterministas: el catálogo base más un producto para el simulador y un producto con pérdida. Cada prueba restablece esa base. No usa productos creados a mano durante el desarrollo.
-
-### Servidores de la suite
-
-`npm run test:e2e` levanta:
-
-- API en `http://localhost:3001`, con `DATABASE_NAME=marginok_e2e`;
-- frontend en `http://localhost:5174`, con `VITE_API_URL=http://localhost:3001`.
-
-No reutiliza los servidores de desarrollo en 3000 y 5173. Así las pruebas no escriben en la base de desarrollo. Al terminar, Playwright cierra los procesos que inició.
-
-Las demoras y el fallo controlado de demostración se habilitan solo en estos procesos E2E. En producción permanecen desactivados.
-
-### Ejecución
-
-Suite completa:
-
-```bash
+npm test
+npm run test:unit
+npm run test:integration
 npm run test:e2e
-```
-
-Una prueba o un archivo:
-
-```bash
-npx playwright test e2e/specs/products-crud.spec.ts
-npx playwright test e2e/specs/products-crud.spec.ts -g "crea un producto"
-```
-
-Modo visual, UI y debug:
-
-```bash
 npm run test:e2e:headed
 npm run test:e2e:ui
-npm run test:e2e:debug
-```
-
-Reporte HTML:
-
-```bash
 npm run test:e2e:report
+npm run lint
+npm run build
 ```
 
-El reporte queda en `playwright-report/`. Capturas, videos y traces de fallos quedan en `test-results/`. Esos artefactos no se versionan.
+`npm test` ejecuta las pruebas unitarias y de componentes del paquete compartido, el backend y el frontend. No incluye integración ni E2E.
 
-Las pruebas de integración del backend siguen en:
+No hay un script raíz llamado `typecheck`. La comprobación de tipos queda cubierta por:
+
+- `npm run lint`, que incluye `tsc` de E2E y el lint con tipos del backend.
+- `npm run build`, que ejecuta `tsc` del paquete compartido, Nest y `tsc -b` del frontend.
+- `npm run typecheck -w @marginok/shared`.
+
+Pruebas puntuales del núcleo:
 
 ```bash
-npm run test:integration
+npm run test -w frontend -- src/pages/validation-parity.spec.tsx
+npm run test -w frontend -- src/pages/optimistic-updates.spec.tsx
+npm run test -w frontend -- src/pages/product-url-sync.spec.tsx
+npm run test -w frontend -- src/pages/stale-search-responses.spec.tsx
+npm run test -w frontend -- src/pages/ui-states.spec.tsx
+npm run test -w frontend -- src/pages/accessibility.spec.tsx
 ```
 
-### Ubicación de los archivos
+El reporte HTML de Playwright queda en `playwright-report/`. Capturas, videos y traces de fallos quedan en `test-results/`. Esos artefactos no se versionan.
 
-```
-e2e/
-  fixtures/
-  helpers/
-  specs/
-    navigation.spec.ts
-    products-crud.spec.ts
-    shared-validation.spec.ts
-    optimistic-update.spec.ts
-    filters-url.spec.ts
-    stale-responses.spec.ts
-    simulator.spec.ts
-    ui-states.spec.ts
-    accessibility.spec.ts
-    responsive.spec.ts
-playwright.config.ts
-```
+## Manual de usuario
 
-La suite usa un solo worker porque las pruebas de escritura comparten `marginok_e2e`. Cada caso restablece los datos y no depende del anterior.
+El uso de la aplicación, para quien no programa, está en [MANUAL.md](MANUAL.md).
 
-### Pruebas reales e interceptaciones
+## Uso de IA
 
-Los flujos de alta, edición, baja, validación compartida, persistencia del simulador y rollback usan la API y PostgreSQL reales.
+Durante el desarrollo se usaron estas herramientas:
 
-Algunas pruebas de estados de interfaz interceptan HTTP para reproducir carga, error de conexión, HTTP 500 o reintento. La actualización optimista retiene el `PATCH` real y después lo deja continuar; no reemplaza la persistencia por una respuesta ficticia.
+**ChatGPT**
 
-La prueba E2E de búsquedas usa las demoras controladas del backend. Si `AbortSignal` cancela la búsqueda anterior, se verifica la cancelación y que sigan visibles los resultados nuevos. La prueba de Vitest `frontend/src/pages/stale-search-responses.spec.tsx` sigue cubriendo el descarte aunque el transporte ignore la cancelación.
+- Definición y planificación del MVP.
+- Organización de las etapas de desarrollo.
+- Elaboración de instrucciones técnicas para Cursor.
+- Revisión de decisiones técnicas.
+- Revisión de capturas y propuestas de mejoras visuales.
+- Preparación de documentación.
 
-### Matriz de requisitos
+**Cursor**
 
-| Requisito | Archivos |
-| --- | --- |
-| Navegación y rutas | `e2e/specs/navigation.spec.ts` |
-| CRUD de productos e indicadores | `e2e/specs/products-crud.spec.ts` |
-| Validación compartida frontend/backend | `e2e/specs/shared-validation.spec.ts` |
-| Actualización optimista | `e2e/specs/optimistic-update.spec.ts` |
-| Rollback con fallo controlado real | `e2e/specs/optimistic-update.spec.ts` |
-| Filtros, paginación y URL | `e2e/specs/filters-url.spec.ts` |
-| Descarte de respuestas antiguas | `e2e/specs/stale-responses.spec.ts`, `frontend/src/pages/stale-search-responses.spec.tsx` |
-| Simulador de inflación | `e2e/specs/simulator.spec.ts` |
-| Estados de carga, error y vacío | `e2e/specs/ui-states.spec.ts` |
-| Teclado y auditorías axe | `e2e/specs/accessibility.spec.ts` |
-| Viewports desktop, tablet y mobile | `e2e/specs/responsive.spec.ts` |
-| Aislamiento de PostgreSQL | `backend/src/database/e2e-database.ts`, `backend/src/database/prepare-e2e-database.ts` |
+- Asistencia en la implementación del código.
+- Refactorización.
+- Generación y revisión de pruebas.
+- Corrección de errores.
+- Revisión técnica.
+- Mejoras visuales.
 
+Ejemplo concreto de una propuesta corregida:
+
+Cursor dejó los tooltips de las acciones de la tabla con placement superior y renderizados dentro del contenedor de la tabla. En la primera fila, el tooltip quedaba recortado por el encabezado. También, los botones **Restablecer parámetros** y **Confirmar simulación** quedaban estirados y desalineados.
+
+El problema se detectó al revisar la aplicación en funcionamiento, con capturas de la primera fila y del simulador. Se pidió corregir ambos puntos. Los tooltips de la tabla pasaron a un portal y a placement inferior, y los botones del simulador se alinearon. El resultado está en [frontend/src/components/ui/Tooltip.tsx](frontend/src/components/ui/Tooltip.tsx), [frontend/src/features/products/ProductTable.tsx](frontend/src/features/products/ProductTable.tsx) y el commit `05afa32`.
+
+La IA se usó como asistencia. Las decisiones de alcance, las correcciones y la revisión final quedaron a cargo del desarrollo.
